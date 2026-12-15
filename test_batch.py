@@ -321,3 +321,17 @@ class Batch(unittest.TestCase):
                 for p in parts(row)[:-1]
             ]
             self.assertEqual(images, [base.read_bytes(), ref.read_bytes()])
+
+    def test_pose_batch_casual_jpeg(self):
+        base = self.root / "bases/F_07.png"
+        casual = self.root / "salida/F_07/atuendos/F_07_casual.jpeg"
+        for path, color in [(base, "red"), (casual, "blue")]:
+            path.parent.mkdir(parents=True)
+            Image.new("RGB", (10, 10), color).save(path)
+        config = {"F_07": {"poses": {"quieta": "standing still"}}}
+        (self.root / "personajes.json").write_text(json.dumps(config))
+        self.cli("personaje.py poses --chars F_07 --batch --si")
+        first = parts(self.s.jobs[0][0])[0]["file_data"]
+        self.assertEqual(first["mime_type"], "image/jpeg")
+        key = first["file_uri"].removeprefix(self.s.url + "/")
+        self.assertEqual(self.s.files[key], casual.read_bytes())

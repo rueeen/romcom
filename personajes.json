@@ -11,7 +11,18 @@
     "poses": {
       "microfono": "gripping a vintage microphone with both hands close to her lips, eyes half-closed, fierce focus",
       "pulgar": "pointing at herself with her thumb, cocky lopsided grin, weight on one hip",
-      "celosa": "arms crossed tight, looking away sideways with a hurt pout and a faint blush"
+      "celosa": {
+        "desc": "arms crossed tight, looking away sideways with a hurt pout and a faint blush",
+        "ref": "referencias_poses/Abigail_crossed-arms.png"
+      },
+      "mano_cadera": {
+        "desc": "one hand on her hip, chin slightly raised, challenging smirk, looking down at the viewer as if doing them a favor",
+        "ref": "referencias_poses/Abigail_hand-on-hip.png"
+      },
+      "relajada": {
+        "desc": "both arms behind her head, relaxed and cocky, playful half-smile, one eye slightly narrowed",
+        "ref": "referencias_poses/Abigail_arms-behind-head.png"
+      }
     },
     "cgs": {
       "q80": "at a summer Tanabata festival stage at night: she sings with all her heart in a red and black yukata, paper star wishes hanging from bamboo above her, and in the middle of the song she points straight at the protagonist in the crowd with a tearful grin, lanterns and stage lights"
@@ -67,7 +78,19 @@
     "poses": {
       "audifonos": "pulling her fox-ear headphones down around her neck, peeking at the viewer with a tiny curious look",
       "cuaderno": "hugging a sketchbook to her chest, eyes looking down, shy blush",
-      "zorro": "making a fox hand shadow sign near her face, deadpan expression with a faint hidden smile"
+      "zorro": "making a fox hand shadow sign near her face, deadpan expression with a faint hidden smile",
+      "manos_atras": {
+        "desc": "hands clasped behind her back, shoulders slightly raised, glancing away with a faint shy blush, almost no expression",
+        "ref": "referencias_poses/Veronika_arms_back.png"
+      },
+      "timida": {
+        "desc": "standing still with arms close to her body, head slightly lowered, looking up at the viewer through her bangs, deadpan with a hint of nervousness",
+        "ref": "referencias_poses/Lea_1.png"
+      },
+      "curiosa": {
+        "desc": "leaning forward slightly toward the viewer, wide curious eyes, tiny hidden smile, as if about to share a secret legend",
+        "ref": "referencias_poses/Veronika_lean_forward.png"
+      }
     },
     "cgs": {
       "q80": "at a manga fair booth: she holds up her prize-winning comic whose cover shows a fox spirit beside a boy resembling the protagonist, peeking over the comic at him with teary sparkling eyes and a shy proud smile, crowd and colorful posters around"
@@ -139,7 +162,15 @@
     "poses": {
       "marco": "making a painter's frame with her fingers around the viewer, one eye closed, emotionless study",
       "pincel": "holding a paintbrush still in mid-air, staring blankly past the viewer",
-      "sonrisa": "the very first faint smile, surprised by herself, fingertips touching her lips"
+      "sonrisa": "the very first faint smile, surprised by herself, fingertips touching her lips",
+      "quieta": {
+        "desc": "standing perfectly still with arms hanging naturally, head tilted a few degrees, blank distant stare past the viewer",
+        "ref": "referencias_poses/Coral_1.png"
+      },
+      "gesto": {
+        "desc": "one hand raised loosely at chest height as if about to point at something only she notices, expressionless, quiet curiosity in the eyes",
+        "ref": "referencias_poses/Characters set 1_Ayanami_1.png"
+      }
     },
     "cgs": {
       "q80": "at a student art exhibition: in front of a large painting of a boy on a beach at dawn, she turns toward the protagonist and smiles for the very first time, a small surprised fragile smile, other visitors blurred, soft gallery light"
@@ -170,8 +201,19 @@
     "estilo": "GOTHIC: black lace high-collar blouse, black corset vest, layered chokers, silver moon and rose jewelry, dark plum lipstick, long black hooded cardigan",
     "poses": {
       "libro": "closed book pressed against her lips, looking over it with half-lidded unimpressed eyes",
-      "capucha": "black cardigan hood pulled up, arms crossed, deadpan stare from the shadow of the hood",
-      "meditacion": "eyes closed, hands together in a calm meditation mudra in front of her chest, serene"
+      "capucha": {
+        "desc": "black cardigan hood pulled up, arms crossed, deadpan stare from the shadow of the hood",
+        "ref": "referencias_poses/Abigail_crossed-arms.png"
+      },
+      "meditacion": "eyes closed, hands together in a calm meditation mudra in front of her chest, serene",
+      "mano_pecho": {
+        "desc": "one hand resting on her chest, the other arm behind her, half-lidded eyes, a rare guarded vulnerable look",
+        "ref": "referencias_poses/png_suelto_1.png"
+      },
+      "bolsillos": {
+        "desc": "hands in her pockets, slouched and unimpressed, slight head tilt, deadpan sarcastic stare",
+        "ref": "referencias_poses/liz_outdoor-2.png"
+      }
     },
     "cgs": {
       "q80": "at a small book fair stage inside a dim tent with string lights: she reads aloud from her own handwritten story, her voice steady but her hands trembling, and she looks up straight at the protagonist in the audience with a small brave smile"

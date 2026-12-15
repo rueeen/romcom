@@ -364,6 +364,16 @@ def etapa_atuendos(args):
     ejecutar("atuendos", tareas, args)
 
 
+def referencia_atuendo(pid, ropa):
+    carpeta_ropa = carpeta(pid, "atuendos")
+    for extension in EXT:
+        ruta = carpeta_ropa / f"{pid}_{ropa}{extension}"
+        if ruta.is_file():
+            return ruta
+    # Mantén la ruta esperada en los avisos y simulaciones si todavía no existe.
+    return carpeta_ropa / f"{pid}_{ropa}.png"
+
+
 def etapa_combinar(args):
     cfg = config()
     tareas = []
@@ -373,7 +383,7 @@ def etapa_combinar(args):
         exprs = expresiones_de(cpj)
         lista = cpj.get("combinar") or list(atuendos_de(cpj))
         for ropa in filtrar(lista, args.ropa):
-            atuendo = carpeta(pid, "atuendos") / f"{pid}_{ropa}.png"
+            atuendo = referencia_atuendo(pid, ropa)
             if not atuendo.exists() and (args.batch or not args.dry_run):
                 if args.batch:
                     print("Falta", atuendo)
@@ -382,7 +392,12 @@ def etapa_combinar(args):
             neutral = carpeta(pid, "sprites") / f"{pid}_{ropa}_neutral.png"
             if not args.dry_run and (not neutral.exists() or args.rehacer):
                 neutral.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy(atuendo, neutral)
+                if atuendo.suffix == ".png":
+                    shutil.copy(atuendo, neutral)
+                else:
+                    from PIL import Image
+                    with Image.open(atuendo) as imagen:
+                        imagen.convert("RGBA").save(neutral)
             for e in filtrar(exprs, args.expr):
                 expr_img = carpeta(pid, "expresiones") / f"{pid}_{e}.png"
                 if not expr_img.exists() and (args.batch or not args.dry_run):
@@ -406,7 +421,7 @@ def etapa_combinar(args):
 
 def tarea_cg(pid, b, cfg, nombre, escena, titulo):
     refs = [b]
-    cita = carpeta(pid, "atuendos") / f"{pid}_cita.png"
+    cita = referencia_atuendo(pid, "cita")
     amor = carpeta(pid, "expresiones") / f"{pid}_amor.png"
     ropa_txt = "Use clothes that fit the scene and the character's personal style."
     quitar = ""
@@ -427,7 +442,7 @@ def tarea_cg(pid, b, cfg, nombre, escena, titulo):
 def faltan_cg(pid, final=False):
     refs = [carpeta(pid, "expresiones") / f"{pid}_amor.png"]
     if final:
-        refs.append(carpeta(pid, "atuendos") / f"{pid}_cita.png")
+        refs.append(referencia_atuendo(pid, "cita"))
     missing = [ref for ref in refs if not ref.exists()]
     for ref in missing:
         print("Falta", ref)
@@ -487,7 +502,8 @@ def listar_refs():
     for path in sorted(available, key=lambda p: p.stem):
         number = numbers.get(path.name, "--")
         names = used.pop(path.resolve(), [])
-        print(f"{number}  {path.relative_to(RAIZ)}  {', '.join(names) or 'sin usar'}")
+        uso = "en uso por " + ", ".join(names) if names else "sin usar"
+        print(f"{number}  {path.relative_to(RAIZ)}  {uso}")
     for path, names in used.items():
         print("Fuera de la biblioteca:" if path.is_file() else "Falta:", path, ", ".join(names))
 
@@ -501,7 +517,7 @@ def etapa_poses(args):
         poses = cpj.get("poses") or {}
         if not poses:
             print(f"  aviso: {pid} no tiene 'poses' en personajes.json")
-        ref = carpeta(pid, "atuendos") / f"{pid}_casual.png"
+        ref = referencia_atuendo(pid, "casual")
         ref = ref if ref.exists() else b
         for nombre, pose in poses.items():
             if args.pose and nombre not in args.pose:
@@ -524,7 +540,10 @@ def etapa_poses(args):
             )
             if len(images) == 2:
                 prompt += "\n" + POSE_REFERENCE
-            tareas.append((pid, f"pose/{nombre}", carpeta(pid, "poses") / f"{pid}_pose_{nombre}.png",
+            destino = carpeta(pid, "poses") / f"{pid}_pose_{nombre}.png"
+            if args.dry_run and len(images) == 2 and destino.exists() and not args.rehacer:
+                print(f"  {pid} pose/{nombre} ya existe, se omite (usa --rehacer para regenerar)")
+            tareas.append((pid, f"pose/{nombre}", destino,
                            prompt, images, "3:4", modelo_sprites()))
     ejecutar("poses", tareas, args)
 

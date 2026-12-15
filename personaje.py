@@ -222,6 +222,7 @@ def pendientes(tareas, args):
 
 
 def ejecutar(etapa, tareas, args):
+    candidatas = tareas
     tareas = pendientes(tareas, args)
     if args.batch:
         for pid, detalle, dest, prompt, refs, aspecto, modelo in tareas:
@@ -229,6 +230,13 @@ def ejecutar(etapa, tareas, args):
                                          etapa=etapa, pid=pid, detalle=detalle))
         return
     print(f"\n== {etapa.upper()} == pendientes: {len(tareas)} | costo estimado: ~US${len(tareas) * COSTO_IMAGEN:.2f}")
+    if args.dry_run and candidatas:
+        ejemplo = (tareas or candidatas)[0]
+        estado = "pendiente" if tareas else "ya generado, sin costo"
+        print(f"  Ejemplo {ejemplo[0]} {ejemplo[1]} ({estado})")
+        for i, imagen in enumerate(ejemplo[4], 1):
+            print(f"  Imagen {i}: {imagen.relative_to(RAIZ)}")
+        print(f"  Prompt: {ejemplo[3]}")
     if not tareas:
         return
     if args.dry_run:
@@ -297,6 +305,18 @@ def protagonista_de(cpj):
     return cpj.get("protagonista") or PROTAGONISTA
 
 
+def apariencia_txt(cpj, *, solo_rasgos=False):
+    descripcion = (cpj.get("apariencia") or "").strip()
+    if solo_rasgos:
+        descripcion = descripcion.partition("; outfit:")[0]
+    return f"The character MUST look exactly like this: {descripcion}." if descripcion else ""
+
+
+def identidad_txt(cpj, *, solo_rasgos=False):
+    apariencia = apariencia_txt(cpj, solo_rasgos=solo_rasgos)
+    return f"{IDENTIDAD} {apariencia}" if apariencia else IDENTIDAD
+
+
 def personalidad_txt(cfg_pj):
     partes = []
     if cfg_pj.get("arquetipo"):
@@ -328,10 +348,11 @@ def etapa_expresiones(args):
     tareas = []
     for b in bases(args.chars):
         pid = b.stem
-        exprs = expresiones_de(cfg.get(pid, {}))
+        cpj = cfg.get(pid, {})
+        exprs = expresiones_de(cpj)
         for e in filtrar(exprs, args.expr):
             prompt = (
-                f"Edit the attached character sprite. {IDENTIDAD} Keep the same outfit, pose and framing. "
+                f"Edit the attached character sprite. {identidad_txt(cpj)} Keep the same outfit, pose and framing. "
                 "ONLY change the facial expression (brows, eyes, mouth, blush, tears) and, if natural, a tiny "
                 f"head tilt.\nTarget expression: {exprs[e]}.\n{SPRITE}\n{ESTILO}"
             )
@@ -345,19 +366,20 @@ def etapa_atuendos(args):
     tareas = []
     for b in bases(args.chars):
         pid = b.stem
-        estilo = cfg.get(pid, {}).get("estilo", "")
+        cpj = cfg.get(pid, {})
+        estilo = cpj.get("estilo", "")
         estilo_txt = (
             f" The outfit type above has priority. Only borrow the vibe of the character's usual style "
             f"(colors, small accessories, attitude) where it fits naturally; their usual style is: {estilo}. "
             "Do not keep their usual clothes."
         ) if estilo else ""
-        ropas = atuendos_de(cfg.get(pid, {}))
+        ropas = atuendos_de(cpj)
         for ropa in filtrar(ropas, args.ropa):
             descripcion = ropas[ropa]
             prompt = (
-                f"Edit the attached character sprite. {IDENTIDAD} Keep the same pose, framing and neutral "
+                f"Edit the attached character sprite. {identidad_txt(cpj, solo_rasgos=True)} Keep the same pose, framing and neutral "
                 f"expression. ONLY change the clothes to: {descripcion}.{estilo_txt}"
-                f"{quitar_txt(cfg.get(pid, {}), ropa)}\n{SPRITE}\n{ESTILO}"
+                f"{quitar_txt(cpj, ropa)}\n{SPRITE}\n{ESTILO}"
             )
             tareas.append((pid, f"ropa/{ropa}", carpeta(pid, "atuendos") / f"{pid}_{ropa}.png",
                            prompt, [b], "3:4", modelo_sprites()))
@@ -410,7 +432,7 @@ def etapa_combinar(args):
                     "facial expression. Edit IMAGE 1 so the face has the expression of IMAGE 2 "
                     f"({exprs[e]}). Do not copy the clothes of IMAGE 2. Keep face markings, makeup, "
                     "paint, bandages and accessories EXACTLY as in IMAGE 1 (do not add any that IMAGE 1 lacks). "
-                    f"{IDENTIDAD}\n{SPRITE}\n{ESTILO}"
+                    f"{identidad_txt(cpj, solo_rasgos=ropa != 'casual')}\n{SPRITE}\n{ESTILO}"
                 )
                 tareas.append((pid, f"{ropa}/{e}", carpeta(pid, "sprites") / f"{pid}_{ropa}_{e}.png",
                                prompt, [atuendo, expr_img], "3:4", modelo_sprites()))
@@ -433,7 +455,7 @@ def tarea_cg(pid, b, cfg, nombre, escena, titulo):
         refs.append(amor)
     prompt = (
         f"Create a special event CG illustration (not a sprite) for {titulo} of this character's route. "
-        f"The character is the one in the reference images. {IDENTIDAD} {ropa_txt}{quitar} "
+        f"The character is the one in the reference images. {identidad_txt(cfg.get(pid, {}))} {ropa_txt}{quitar} "
         f"{personalidad_txt(cfg.get(pid, {}))}\nScene: {escena}.\n{protagonista_de(cfg.get(pid, {}))}\n{COMPOSICION_CG}\n{ESTILO}"
     )
     return (pid, f"cg/{nombre}", carpeta(pid, "cg") / f"{pid}_{nombre}.png", prompt, refs, "16:9", modelo_cg())
@@ -473,10 +495,14 @@ def etapa_eventos(args):
     ejecutar("eventos", tareas, args)
 
 
+POSE_SWAP_APARIENCIA = """The final character MUST match this description: {apariencia}.
+The person in the FIRST image must be completely replaced: if the result still shows the FIRST image's hair color, hairstyle, eye color or clothes, it is WRONG.
+"""
+
 POSE_SWAP = """Edit the FIRST image: replace the person with the character from the SECOND image.
 Keep from the FIRST image ONLY the exact pose: arm and hand positions, head tilt, shoulder and body angle, weight distribution and framing.
 Take EVERYTHING else from the SECOND image: face, hair, eyes, piercings and accessories, outfit, body proportions, colors and art style. Nothing from the person in the FIRST image (face, hair, clothes, body type, style) may remain.
-{identidad}
+{reemplazo}{identidad}
 {personalidad}
 Pose and expression: {desc}.
 Anatomy: exactly two arms and two hands; each hand appears only once. No hands in pockets unless the FIRST image shows hands in pockets.
@@ -519,6 +545,15 @@ def listar_refs():
         print("Fuera de la biblioteca:" if path.is_file() else "Falta:", path, ", ".join(names))
 
 
+def imagen_poses(pid, cpj, base):
+    if cpj.get("imagen_poses"):
+        ruta = (RAIZ / cpj["imagen_poses"]).resolve()
+        if ruta.is_relative_to(RAIZ) and ruta.is_file() and ruta.suffix.lower() in EXT:
+            return ruta
+    casual = referencia_atuendo(pid, "casual")
+    return casual if casual.is_file() else base
+
+
 def etapa_poses(args):
     cfg = config()
     tareas = []
@@ -528,8 +563,7 @@ def etapa_poses(args):
         poses = cpj.get("poses") or {}
         if not poses:
             print(f"  aviso: {pid} no tiene 'poses' en personajes.json")
-        casual = referencia_atuendo(pid, "casual")
-        personaje = casual if casual.is_file() else b
+        personaje = imagen_poses(pid, cpj, b)
         for nombre, pose in poses.items():
             if args.pose and nombre not in args.pose:
                 continue
@@ -540,15 +574,17 @@ def etapa_poses(args):
                     print(f"  aviso: {pid}/{nombre} omitida, referencia inválida o ausente: {path}")
                     continue
                 images = [path, personaje]
+                apariencia = (cpj.get("apariencia") or "").strip()
                 prompt = POSE_SWAP.format(
-                    desc=desc, personalidad=personalidad_txt(cpj), identidad=IDENTIDAD
+                    reemplazo=POSE_SWAP_APARIENCIA.format(apariencia=apariencia) if apariencia else "",
+                    desc=desc, personalidad=personalidad_txt(cpj), identidad=identidad_txt(cpj)
                 )
                 sprite = SPRITE.replace("same pose, same size and position in the canvas as the reference, ", "")
                 prompt += f"\n{sprite}\n{ESTILO}"
             else:
                 images = [personaje]
                 prompt = (
-                    f"Redraw the attached character in a NEW pose with attitude. {IDENTIDAD} Keep the same outfit. "
+                    f"Redraw the attached character in a NEW pose with attitude. {identidad_txt(cpj)} Keep the same outfit. "
                     f"{personalidad_txt(cpj)}\nPose and expression: {desc}.\n"
                     "The pose must be expressive and clearly different from a stiff standing pose, while staying "
                     f"readable as a waist-up visual-novel sprite (hands and props may enter the frame).\n{SPRITE}\n{ESTILO}"

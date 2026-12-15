@@ -3,6 +3,7 @@
   "F_01": {
     "nombre": "Akane Kurosawa",
     "arquetipo": "Segura, ruidosa, provocadora; nunca pide ayuda y le habla a todos como si les estuviera haciendo un favor. Inside: Le aterra que la gente que quiere se vaya. Por eso se va ella primero.",
+    "apariencia": "young woman, short messy spiky RED hair with long side bangs, RED eyes, small mole under her left eye, several silver piercings along the right ear; outfit: black cropped hoodie with a round red-star pin on the chest, black studded choker, black belt with silver studs and a silver wallet chain, ripped medium-blue jeans",
     "estilo": "PUNK ROCK VOCALIST: studded black leather jacket with pins, ripped graphic crop tee (no text), slightly worn blue jeans with studded belt and wallet chain, choker, many ear piercings",
     "atuendos": {
       "playa": "a black two-piece swimsuit with red trim and a small star charm, an oversized black band-style tank top tied at the waist, sunglasses on her head; relaxed casual non-sexual pose",
@@ -74,6 +75,7 @@
   "F_04": {
     "nombre": "Kotone Mizuhara",
     "arquetipo": "Inexpresiva, habla en voz baja y monótona, contesta con monosílabos y se esconde tras los audífonos. Inside: Cree que es la versión fallada de sus hermanas. En su cabeza tiene un mundo enorme de leyendas que se muere por compartir.",
+    "apariencia": "young woman, BLONDE chin-length bob with straight blunt bangs, BLUE eyes; pastel pink-and-blue headphones with small animal ears; outfit: oversized lavender and pink zip-up hoodie jacket with cute round pins, white t-shirt, thin necklace with a small pendant, pink pleated skirt",
     "estilo": "SOFT PASTEL HARAJUKU, quiet girl: oversized pastel lilac hoodie with fox pins, fox-ear headphones, pleated pastel skirt, colorful hair clips",
     "poses": {
       "audifonos": "pulling her fox-ear headphones down around her neck, peeking at the viewer with a tiny curious look",
@@ -146,6 +148,8 @@
   "F_07": {
     "nombre": "Shizuku Amane",
     "arquetipo": "Callada, literal, sin expresión. Responde preguntas con otras preguntas y se queda mirando cosas durante minutos. Inside: Nunca le preguntaron qué quería, así que no sabe si quiere algo. Cuando siente algo, no tiene palabras para nombrarlo.",
+    "apariencia": "young woman, long straight BLONDE hair in TWO LONG BRAIDS over the front of her shoulders, side-swept bangs, GREEN eyes, calm expressionless face, a small paint smudge on one cheek; outfit: oversized beige long-sleeve shirt with colorful paint stains, faded dark grey-green denim overalls with paint stains, brown leather belt with a large round brass buckle, thin cord necklace with a small cross pendant, several beaded bracelets on both wrists",
+    "imagen_poses": "salida/F_07/poses/F_07_pose_marco.png",
     "estilo": "QUIET PAINTER: oversized paint-stained linen shirt, loose overalls, pencil behind the ear, two long braids, minimal beaded bracelet",
     "quitar": {
       "rasgos": "the paint smudges and paint stains on the face and hands, and the pencil behind the ear",
@@ -198,6 +202,7 @@
   "F_08": {
     "nombre": "Sayo Kurokawa",
     "arquetipo": "Fría, sarcástica, inexpresiva; contesta con ironía y mira a todos como si fueran ruido. Inside: Siente todo muy fuerte. Teme que, si se abre, se convierta en su padre.",
+    "apariencia": "young woman, SILVER-LAVENDER straight bob with blunt bangs, RED eyes, dark plum lipstick, pale skin, silver crescent-moon earrings; outfit: long black oversized hooded knit cardigan, black t-shirt with a faded rose-and-moon print, thin silver necklace, several silver rings, black nail polish, studded black wristband, black belt with hanging silver chains, black ripped shorts",
     "estilo": "GOTHIC: black lace high-collar blouse, black corset vest, layered chokers, silver moon and rose jewelry, dark plum lipstick, long black hooded cardigan",
     "poses": {
       "libro": "closed book pressed against her lips, looking over it with half-lidded unimpressed eyes",

@@ -220,6 +220,86 @@ class Pipeline(unittest.TestCase):
         self.assertIn("Credit Noraneko Games", text)
         self.assertNotIn("Solo referencia", text)
 
+    def test_apariencia_txt(self):
+        self.assertEqual(n.api.apariencia_txt({}), "")
+        self.assertEqual(
+            n.api.apariencia_txt({"apariencia": "green eyes"}),
+            "The character MUST look exactly like this: green eyes.",
+        )
+
+    def test_apariencia_etapas(self):
+        from argparse import Namespace
+
+        args = Namespace(
+            chars=None,
+            ropa=["casual", "playa"],
+            expr=["feliz"],
+            pose=None,
+            batch=False,
+            dry_run=True,
+        )
+        ref = n.ROOT / "pose.png"
+        ref.touch()
+        cpj = {
+            "apariencia": "green eyes; braids; outfit: stained overalls",
+            "poses": {"gesto": {"ref": "pose.png", "desc": "wave"}, "otra": "smile"},
+            "cgs": {"q80": "festival"},
+        }
+        full = (
+            n.api.IDENTIDAD
+            + " The character MUST look exactly like this: "
+            + cpj["apariencia"]
+            + "."
+        )
+        with patch.object(n.api, "config", return_value={"F_07": cpj}), patch.object(
+            n.api, "bases", return_value=[n.api.BASES / "F_07.png"]
+        ), patch.object(n.api, "ejecutar") as run:
+            for stage in (
+                "expresiones",
+                "atuendos",
+                "combinar",
+                "poses",
+                "eventos",
+                "final",
+            ):
+                n.api.ETAPAS[stage](args)
+                tasks = run.call_args.args[1]
+                self.assertTrue(tasks, stage)
+                for _, detail, _, prompt, *_ in tasks:
+                    with self.subTest(stage=stage, detail=detail):
+                        if stage == "atuendos" or (
+                            stage == "combinar" and detail.startswith("playa/")
+                        ):
+                            self.assertIn(
+                                n.api.IDENTIDAD
+                                + " The character MUST look exactly like this: green eyes; braids.",
+                                prompt,
+                            )
+                            self.assertNotIn("stained overalls", prompt)
+                        else:
+                            self.assertIn(full, prompt)
+                        if detail == "pose/gesto":
+                            self.assertIn(
+                                "The final character MUST match this description: "
+                                + cpj["apariencia"]
+                                + ".",
+                                prompt,
+                            )
+                            self.assertIn("must be completely replaced", prompt)
+
+    def test_imagen_poses(self):
+        base = n.api.BASES / "F_07.png"
+        casual = n.ROOT / "salida/F_07/atuendos/F_07_casual.jpeg"
+        casual.parent.mkdir(parents=True)
+        casual.touch()
+        custom = n.ROOT / "marco.png"
+        cpj = {"imagen_poses": "marco.png"}
+        with patch.object(n.api, "SALIDA", n.ROOT / "salida"):
+            self.assertEqual(n.api.imagen_poses("F_07", {}, base), casual)
+            self.assertEqual(n.api.imagen_poses("F_07", cpj, base), casual)
+            custom.touch()
+            self.assertEqual(n.api.imagen_poses("F_07", cpj, base), custom)
+
     def test_pose_con_referencia(self):
         from argparse import Namespace
         import base64
@@ -257,6 +337,8 @@ class Pipeline(unittest.TestCase):
             )
             prompt = parts[-1]["text"]
             self.assertTrue(prompt.startswith("Edit the FIRST image"))
+            self.assertNotIn("The final character MUST match", prompt)
+            self.assertNotIn("must be completely replaced", prompt)
             self.assertIn("Pose and expression: happy.", prompt)
             self.assertIn("exactly two arms and two hands", prompt)
             self.assertNotIn("same pose, same size", prompt)

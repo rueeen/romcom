@@ -50,7 +50,7 @@ Instala las dependencias con `python -m pip install requests pillow numpy`. En e
 
 Descomprime cada pack en `assets_crudos/<pack>/` sin cambiar sus subcarpetas. Coloca entre uno y tres sprites aprobados en `estilo_referencia/personaje_*.png`. Puedes añadir hasta dos fondos en `estilo_referencia/fondo_*.png`.
 
-1. Ejecuta `python normalizar.py inventario`. Edita `normalizar/inventario.json`. Revisa las poses y deja una sola entrada con `canonica` e `incluir` en true por pose. Asigna un `id_destino` distinto a cada una, por ejemplo `F_09`. Si lo dejas vacío se usa `<personaje>_<pose>`. Las caras default se componen automáticamente aunque estén excluidas como salidas. Regenerar el inventario con `--rehacer` reemplaza tus cambios.
+1. Consulta `python normalizar.py inventario --resumen`. Si todavía no existe el inventario, se generará. Edita `normalizar/inventario.json`. Revisa las poses y deja una sola entrada con `canonica` e `incluir` en true por pose. Asigna un `id_destino` distinto a cada una, por ejemplo `F_09`. Si lo dejas vacío se usa `<personaje>_<pose>`. Las caras default se componen automáticamente aunque estén excluidas como salidas. Regenerar el inventario con `--rehacer` reemplaza tus cambios.
 2. Prueba `python normalizar.py sprites --limit 2` y luego `python normalizar.py revisar`. Compara los pares en `normalizar/revision/` y las alturas en `todos_juntos.png`. Ajusta `normalizar/prompt_sprite.txt` si hace falta. Para repetir solo un ejemplo usa `python normalizar.py sprites --ids F_09 --rehacer`.
 3. Ejecuta `python normalizar.py sprites` y vuelve a ejecutar `python normalizar.py revisar`. Por defecto se usa `--altura 1200 --lienzo 900 1350 --workers 1`. Tras aprobar los resultados, `python normalizar.py sprites --copiar-a-bases` también copia las salidas existentes a `bases/`. Sin `--rehacer` conserva los PNG de destino existentes.
 4. Ejecuta `python normalizar.py fondos --limit 2`, después `python normalizar.py revisar` y finalmente `python normalizar.py fondos`. El prompt está en `normalizar/prompt_fondo.txt`. Mantén incluida la variante `Train_Day` para usarla como referencia de las demás variantes del mismo lugar. Los fondos salen a 1920×1080.
@@ -59,6 +59,21 @@ Descomprime cada pack en `assets_crudos/<pack>/` sin cambiar sus subcarpetas. Co
 Todos los comandos admiten `--dry-run` para simular sin escribir ni llamar a Gemini. Los lotes de generación estiman US$0,039 por imagen pendiente y piden confirmación salvo con `--si`. Al repetir, se omiten imágenes ya guardadas en `normalizar/salida/` salvo con `--rehacer`. Consulta `normalizar/log.csv` para ver el resultado por imagen. Las hojas de revisión se regeneran en cada revisión.
 
 Ejecuta `python -B -m unittest -v test_normalizar` para probar el flujo con imágenes temporales y una API simulada sin usar créditos.
+
+### Selección de assets y fondos locales
+
+En `bases/` deja solo imágenes de personajes con una letra mayúscula, un guion bajo y dos o tres cifras, por ejemplo `F_09.png` o `M_102.jpeg`. Las subcarpetas se omiten. `personaje.py` pide teclear el total acumulado al superar 300 imágenes, incluso con `--si`. Únicamente `--sin-tope` omite esa comprobación.
+
+Los originales están en `assets_crudos/`. Para incorporar packs nuevos usa `python normalizar.py inventario --rehacer --resumen`. Se reemplazan las ediciones de `inventario.json`, así que conserva antes tus IDs y selecciones. La regeneración mantiene el campo editable `franquicia` de cada pack en `normalizar/packs.json`. Si lo completas, el pack se excluye también al procesar un inventario existente. Revisa las licencias antes de publicar. Una licencia vacía indica que no se encontró texto, y la detección automática de franquicias puede ser incompleta.
+
+Para probar dos fondos sin clave ni costo, ejecuta lo siguiente.
+
+```bash
+python normalizar.py fondos --local --limit 2
+python normalizar.py revisar
+```
+
+Ajusta `normalizar/filtro_fondo.json` y repite con `--rehacer` para regenerar. El filtro usa OpenCV si está instalado y, en su ausencia, Pillow y NumPy. El grano es reproducible con la misma semilla. Ejecuta `python normalizar.py fondos --local` para los restantes. Gemini y el filtro local comparten destinos a 1920×1080. Ambos conservan los archivos existentes salvo con `--rehacer`. El resumen estima todas las imágenes incluidas, incluso las ya generadas. Para contar solo las pendientes usa `--dry-run` en la etapa correspondiente.
 
 ## Modo batch (mitad de precio)
 

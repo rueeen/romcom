@@ -135,6 +135,145 @@ class Pipeline(unittest.TestCase):
         n.main(["creditos"])
         self.assertIn("SIN LICENCIA", (n.WORK / "CREDITOS.md").read_text())
 
+    def test_grupos_reales(self):
+        sprite = Image.new("RGBA", (10, 10), "red")
+        cases = {
+            "Characters set 1/Ayanami/Ayanami_Angry_2.png": ("Ayanami", "2", "Angry"),
+            "Characters set 1/Ayanami/Ayanami_Smile.png": ("Ayanami", "1", "Smile"),
+            "Hiyori_1080p_PNG/hiyori_outing_angrysmile.png": (
+                "hiyori",
+                "outing",
+                "angrysmile",
+            ),
+            "Hiyori_1080p_PNG/hiyori_schoolsummer_blushtalking.png": (
+                "hiyori",
+                "schoolsummer",
+                "blushtalking",
+            ),
+            "Hiyori_1080p_PNG/hiyori_schoolwinter_normal.png": (
+                "hiyori",
+                "schoolwinter",
+                "normal",
+            ),
+            "png/angry.PNG": ("png_suelto", "1", "angry"),
+            "png/annoyed_2.PNG": ("png_suelto", "2", "annoyed"),
+            "png/smile.PNG": ("png_suelto", "1", "smile"),
+            "png/normal.PNG": ("png_suelto", "1", "normal"),
+            "lacie/lc_neutral.png": ("lacie", "1", "neutral"),
+            "lacie/lc_blush2.png": ("lacie", "1", "blush2"),
+            "liz_png/Liz_home/Liz_home_angry.png": ("liz", "home", "angry"),
+            "png/maomao_front.png": ("maomao", "front", ""),
+        }
+        for name in cases:
+            self.save(name, sprite)
+        self.save("lacie/cover.png", sprite)
+        self.save(
+            "Noraneko_Backgrounds_Pack_3/Temple_Summer_Day.png",
+            Image.new("RGB", (15, 10)),
+        )
+        for pack in ("SchoolMiniPack_4K", "SchoolMiniPack_1080p_PNG"):
+            self.save(pack + "/smp_roof_day2.png", Image.new("RGB", (16, 9)))
+        n.main(["inventario", "--resumen"])
+        rows = {r["ruta"].split("/", 1)[1]: r for r in json.loads(n.INV.read_text())}
+        for name, expected in cases.items():
+            with self.subTest(name=name):
+                r = rows[name]
+                self.assertEqual(r["tipo"], "sprite")
+                self.assertEqual((r["personaje"], r["pose"], r["expresion"]), expected)
+        self.assertTrue(rows["png/normal.PNG"]["incluir"])
+        self.assertFalse(rows["png/smile.PNG"]["incluir"])
+        self.assertEqual(rows["png/normal.PNG"]["notas"], "sin neutral, revisar")
+        self.assertFalse(rows["lacie/cover.png"]["incluir"])
+        self.assertEqual(rows["lacie/cover.png"]["notas"], "portada del pack")
+        self.assertEqual(
+            rows["Noraneko_Backgrounds_Pack_3/Temple_Summer_Day.png"]["tipo"], "fondo"
+        )
+        self.assertTrue(rows["SchoolMiniPack_1080p_PNG/smp_roof_day2.png"]["incluir"])
+        self.assertFalse(rows["SchoolMiniPack_4K/smp_roof_day2.png"]["incluir"])
+        self.assertEqual(
+            rows["SchoolMiniPack_4K/smp_roof_day2.png"]["notas"], "duplicado 4K"
+        )
+
+    def test_licencia(self):
+        self.save("lacie/lc_neutral.png", self.body)
+        self.save("otro/otro_normal.png", self.body)
+        note = "Character is owned by an artist from the series Pandora Hearts."
+        (n.RAW / "lacie/note.txt").write_text(note)
+        n.main(["inventario"])
+        path = n.WORK / "packs.json"
+        packs = json.loads(path.read_text())
+        self.assertEqual(packs["lacie"]["licencia"], note)
+        self.assertFalse(json.loads(n.INV.read_text())[0]["incluir"])
+        packs["otro"]["franquicia"] = "Serie"
+        path.write_text(json.dumps(packs))
+        n.main(["sprites", "--si"])
+        self.http.assert_not_called()
+        n.main(["inventario", "--rehacer"])
+        self.assertFalse(any(r["incluir"] for r in json.loads(n.INV.read_text())))
+
+    def test_bases(self):
+        n.api.BASES.mkdir()
+        for name in [
+            "F_01.jpeg",
+            "M_123.PNG",
+            "smp_roof_day2.png",
+            "M_1.jpg",
+            "f_01.png",
+            "F_1234.png",
+            "note.txt",
+        ]:
+            (n.api.BASES / name).touch()
+        (n.api.BASES / "F_12.png").mkdir()
+        with patch("builtins.print") as info:
+            self.assertEqual([p.stem for p in n.api.bases(None)], ["F_01", "M_123"])
+            self.assertIn("Ignorados 4", info.call_args.args[0])
+
+    def test_tope(self):
+        from argparse import Namespace
+
+        args = Namespace(
+            batch=False,
+            rehacer=True,
+            limit=None,
+            dry_run=False,
+            si=True,
+            sin_tope=False,
+        )
+        with patch("builtins.input", return_value="s") as ask, self.assertRaises(
+            SystemExit
+        ):
+            n.api.ejecutar("test", [None] * 301, args)
+        self.assertIn("301", ask.call_args.args[0])
+        self.http.assert_not_called()
+        with patch("builtins.input", return_value="301") as ask:
+            n.batch.confirmar_tope(301, args)
+            args.sin_tope = True
+            n.batch.confirmar_tope(400, args)
+            ask.assert_called_once()
+
+    def test_fondos_local(self):
+        self.save("Pack/Sala.png", Image.new("RGB", (16, 9), "black"))
+        n.main(["inventario"])
+        (n.WORK / "filtro_fondo.json").write_bytes(
+            (Path(__file__).parent / "normalizar/filtro_fondo.json").read_bytes()
+        )
+        dest = n.OUT / "fondos/Sala.png"
+        with patch.dict(os.environ, GEMINI_API_KEY=""):
+            n.main(["fondos", "--local", "--dry-run"])
+            self.assertFalse(dest.exists())
+            n.main(["fondos", "--local"])
+            with Image.open(dest) as im:
+                self.assertEqual(im.size, (1920, 1080))
+                self.assertGreater(im.getextrema()[0][0], 0)
+            n.main(["revisar"])
+            self.assertTrue((n.WORK / "revision/fondos.png").exists())
+            before = dest.stat().st_mtime_ns
+            n.main(["fondos", "--local"])
+            self.assertEqual(dest.stat().st_mtime_ns, before)
+            n.main(["fondos", "--local", "--rehacer"])
+            self.assertNotEqual(dest.stat().st_mtime_ns, before)
+        self.http.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

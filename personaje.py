@@ -458,6 +458,40 @@ def etapa_eventos(args):
     ejecutar("eventos", tareas, args)
 
 
+POSE_REFERENCE = """The SECOND image is a POSE REFERENCE ONLY. Copy from it: body pose, arm and hand positions, head tilt, shoulder angle, weight distribution and camera angle/framing.
+Do NOT copy anything else from the second image: not the face, hair, eye color, outfit, body type, proportions, colors or art style.
+The character must remain 100% the one in the FIRST image, drawn in the FIRST image's art style."""
+
+
+def listar_refs():
+    folder = RAIZ / "referencias_poses"
+    used = {}
+    for pid, data in config().items():
+        if not isinstance(data, dict):
+            continue
+        for name, pose in data.get("poses", {}).items():
+            if isinstance(pose, dict) and pose.get("ref"):
+                path = (RAIZ / pose["ref"]).resolve()
+                used.setdefault(path, []).append(f"{pid}/{name}")
+    available = [p for p in folder.glob("*") if p.is_file()
+                 and p.suffix.lower() in EXT and p.name != "hoja.png"]
+    print(f"{len(available)} referencias disponibles")
+    # Conserva la numeración de la hoja incluso si se borraron algunas poses.
+    numbers = {}
+    index = folder / "indice.md"
+    if index.is_file():
+        for line in index.read_text(encoding="utf8").splitlines():
+            cells = [cell.strip() for cell in line.strip("|").split("|")]
+            if len(cells) == 4 and cells[0].isdigit():
+                numbers[cells[1]] = cells[0].zfill(2)
+    for path in sorted(available, key=lambda p: p.stem):
+        number = numbers.get(path.name, "--")
+        names = used.pop(path.resolve(), [])
+        print(f"{number}  {path.relative_to(RAIZ)}  {', '.join(names) or 'sin usar'}")
+    for path, names in used.items():
+        print("Fuera de la biblioteca:" if path.is_file() else "Falta:", path, ", ".join(names))
+
+
 def etapa_poses(args):
     cfg = config()
     tareas = []
@@ -468,21 +502,30 @@ def etapa_poses(args):
         if not poses:
             print(f"  aviso: {pid} no tiene 'poses' en personajes.json")
         ref = carpeta(pid, "atuendos") / f"{pid}_casual.png"
-        if args.batch and not ref.exists():
-            print("Falta", ref)
-            continue
         ref = ref if ref.exists() else b
-        for nombre, desc in poses.items():
+        for nombre, pose in poses.items():
             if args.pose and nombre not in args.pose:
                 continue
+            images = [ref]
+            desc = pose
+            if isinstance(pose, dict):
+                desc = pose.get("desc", "")
+                if "ref" in pose:
+                    path = (RAIZ / (pose["ref"] or "")).resolve()
+                    if not path.is_relative_to(RAIZ) or not path.is_file() or path.suffix.lower() not in EXT:
+                        print(f"  aviso: {pid}/{nombre} omitida, referencia inválida o ausente: {path}")
+                        continue
+                    images.append(path)
             prompt = (
                 f"Redraw the attached character in a NEW pose with attitude. {IDENTIDAD} Keep the same outfit. "
                 f"{personalidad_txt(cpj)}\nPose and expression: {desc}.\n"
                 "The pose must be expressive and clearly different from a stiff standing pose, while staying "
                 f"readable as a waist-up visual-novel sprite (hands and props may enter the frame).\n{SPRITE}\n{ESTILO}"
             )
+            if len(images) == 2:
+                prompt += "\n" + POSE_REFERENCE
             tareas.append((pid, f"pose/{nombre}", carpeta(pid, "poses") / f"{pid}_pose_{nombre}.png",
-                           prompt, [ref], "3:4", modelo_sprites()))
+                           prompt, images, "3:4", modelo_sprites()))
     ejecutar("poses", tareas, args)
 
 
@@ -538,9 +581,14 @@ def main():
     p.add_argument("--rehacer", action="store_true", help="Regenera aunque el archivo ya exista")
     p.add_argument("--si", action="store_true", help="No pedir confirmación")
     p.add_argument("--sin-tope", action="store_true", help="Omite la verificación numérica de más de 300 imágenes")
+    p.add_argument("--listar-refs", action="store_true", help="Lista las referencias y sus usos en poses")
     batch.flags(p)
     args = p.parse_args()
     batch.validate(p, args)
+    if args.listar_refs:
+        if args.etapa != "poses":
+            p.error("--listar-refs requiere la etapa poses")
+        return listar_refs()
     if args.batch and args.limit is not None and args.limit < 1:
         p.error("--limit debe ser positivo")
     if args.batch and args.etapa in ("revisar", "zip"):

@@ -55,109 +55,168 @@ def emotion(token):
     )
 
 
-def sprite_parts(name, dirs):
-    # Los nombres sin prefijo pueden ser emociones sueltas o poses de un pack.
-    tokens = name.split("_")
-    number = None
-    if len(tokens) > 1 and tokens[-1].isdigit() and emotion(tokens[-2]):
-        number = tokens.pop()
-        name = "_".join(tokens)
-    first = tokens[0]
-    parent = dirs[-1] if dirs else "png_suelto"
-    char = parent
-    if emotion(first):
-        return char, number or "1", name
-    if len(tokens) > 1:
-        # Liz_home y arms_back son carpetas de pose, no de personaje.
-        matching = next(
-            (d for d in reversed(dirs) if d.casefold() == first.casefold()), None
-        )
-        if matching or not dirs:
-            char = first if not matching or parent == matching else matching
-            tokens.pop(0)
-        elif (
-            len(dirs) > 1 and re.split("[_-]", parent)[0].casefold() == first.casefold()
-        ):
-            char = dirs[-2]
-        elif len(first) <= 2 and emotion(tokens[-1]):
-            tokens.pop(0)
-    expr = ""
-    if tokens and emotion(tokens[-1]):
-        expr = tokens.pop()
-    elif tokens and "-" in tokens[-1]:
-        stem, tail = tokens[-1].rsplit("-", 1)
-        if emotion(tail):
-            tokens[-1] = stem
-            expr = tail
-    pose = "_".join(tokens)
-    if number:
-        pose = f"{pose}_{number}" if pose else number
-    return char, pose or "1", expr
-
-
-def describe(path):
-    rel = path.relative_to(RAW)
-    names = [clean(d) for d in rel.parts[:-1]]
-    dirs = [
-        re.sub(r"(?i)_\d+p$", "", d)
-        for d in names
-        if d.lower() not in ("png", "webp", "50", "100", "faces")
-    ]
-    name = clean(path.stem)
-    char = pose = expr = notes = ""
-    with Image.open(path) as im:
-        w, h = im.size
-        alpha = "A" in im.getbands() or "transparency" in im.info
-        # Algunos fondos panorámicos antiguos exceden 16:9.
-        landscape = 4 / 3 - 0.001 <= w / h <= 16 / 9 + 0.001 or (
-            w > h and "background" in rel.parts[0].lower()
-        )
-        if (
-            rel.parts[0].casefold() == "schoolminipack_4k"
-            and (RAW / "SchoolMiniPack_1080p_PNG" / path.name).exists()
-        ):
-            # La variante duplicada no se enviará. Evita decodificar el lienzo 4K.
-            alpha = False
-        transparent = (
-            landscape
-            and alpha
-            and im.convert("RGBA").getchannel("A").getextrema()[0] < 245
-        )
-    if name.casefold() == "cover":
-        kind = "portada"
-        notes = "portada del pack"
-    elif any(d.lower() == "faces" for d in names):
-        kind = "cara"
-        char = dirs[-1] if dirs else name.split("_")[0]
-        expr = re.split(r"(?i)face[-_]", name)[-1]
-    elif landscape or rel.parts[0].casefold().startswith("schoolminipack_"):
-        kind = "fondo"
-        if transparent or "transparent" in name.lower():
-            notes = "Fondo transparente"
-    elif alpha and h >= w:
-        kind = "sprite"
-        char, pose, expr = sprite_parts(name, dirs)
-    else:
-        print("Sin clasificar:", rel)
+def pose_parts(path):
+    """Devuelve el nombre de la referencia y la expresión para elegir variante."""
+    pack, *folders = path.parent.relative_to(RAW / "personajes").parts
+    name = path.stem
+    if name.lower() == "cover" or any(d.lower() == "faces" for d in folders):
         return
-    row = dict(
-        ruta=path.relative_to(ROOT).as_posix(),
-        tipo=kind,
-        personaje=char,
-        pose=pose,
-        expresion=expr,
-        canonica=False,
-        incluir=kind == "fondo" and not notes,
-        id_destino="",
-        notas=notes,
+    if any(re.search(r"(?i)(?:^|_)50%?$", part) for part in [name, *folders]):
+        return
+    prefix = clean(pack)
+    if pack == "Veronika_png" and folders:
+        pose = clean(folders[0])
+        expr = re.split("[-_]", name)[-1]
+    elif pack == "liz_png" and folders:
+        pose = re.sub("(?i)^liz_", "", folders[0])
+        expr = name.split("_")[-1]
+    elif pack == "lacie":
+        pose = "1"
+        expr = name.removeprefix("lc_")
+    elif pack == "png":
+        first, _, rest = name.partition("_")
+        if emotion(first):
+            prefix = "png_suelto"
+            pose = rest if rest.isdigit() else "1"
+            expr = name.removesuffix("_" + pose)
+        else:
+            # Lea_3 y maomao_standing-confident son posturas completas.
+            return name, ""
+    else:
+        prefix = re.sub(r"(?i)_\d+p$", "", prefix)
+        stem = name
+        if folders:
+            character = folders[-1]
+            stem = re.sub("^" + re.escape(character) + "_", "", name, flags=re.I)
+        else:
+            stem = re.sub("^" + re.escape(prefix) + "_", "", name, flags=re.I)
+        match = re.fullmatch(r"(.+?)_(\d+)", stem)
+        number = "1"
+        if match and emotion(match[1]):
+            stem, number = match.groups()
+        pose, _, expr = stem.rpartition("_")
+        if not pose and not emotion(expr):
+            pose, expr = expr, ""
+        pose = pose or number
+        if folders:
+            pose = character + "_" + pose
+    return prefix + "_" + pose, expr
+
+
+def extract_poses(args):
+    folder = RAW / "personajes"
+    if not folder.is_dir():
+        raise SystemExit(f"Falta {folder}")
+    choices = {}
+    for path in sorted(folder.rglob("*")):
+        if not path.is_file() or path.suffix.lower() not in api.EXT:
+            continue
+        parts = pose_parts(path)
+        if not parts:
+            continue
+        name, expr = parts
+        rank = (
+            PRIORITY.get(expr.casefold(), 4),
+            path.stem.casefold(),
+            path.suffix.lower() != ".png",
+            str(path),
+        )
+        if name not in choices or rank < choices[name][0]:
+            choices[name] = (rank, path)
+    if not choices:
+        raise SystemExit("No hay poses que extraer")
+    if args.dry_run:
+        for name, (_, p) in sorted(choices.items()):
+            print(p, "->", name + ".png")
+        print(len(choices), "poses, US$0")
+        return
+    output = ROOT / "referencias_poses"
+    output.mkdir(exist_ok=True)
+    index = output / "indice.md"
+    descriptions = {}
+    if index.exists():
+        for line in index.read_text(encoding="utf8").splitlines():
+            cells = [v.strip() for v in line.strip("|").split("|")]
+            if len(cells) == 4:
+                descriptions[cells[1]] = cells[3]
+    lines = [
+        "# Referencias de poses",
+        "",
+        "| Nº | Archivo | Pack de origen | Descripción |",
+        "|---:|---|---|---|",
+    ]
+    cols = min(6, len(choices))
+    width, height = 220, 304
+    sheet = Image.new(
+        "RGB", (cols * width, ((len(choices) + cols - 1) // cols) * height), "#e6e8ee"
     )
-    key = (
-        rel.parts[0].casefold(),
-        tuple(d.casefold() for d in dirs),
-        kind,
-        name.casefold(),
+    draw = ImageDraw.Draw(sheet)
+    for i, (name, (_, path)) in enumerate(sorted(choices.items())):
+        dest = output / (name + ".png")
+        pack = path.relative_to(folder).parts[0]
+        if args.rehacer or not dest.exists():
+            with Image.open(path) as src:
+                im = src.convert("RGBA")
+                im.thumbnail((im.width, 768), Image.Resampling.LANCZOS)
+                im.save(dest)
+        with Image.open(dest) as src:
+            im = src.convert("RGBA")
+            im.thumbnail((width - 12, height - 44), Image.Resampling.LANCZOS)
+        x, y = i % cols * width, i // cols * height
+        sheet.paste(im, (x + (width - im.width) // 2, y + height - 38 - im.height), im)
+        draw.rectangle(
+            (x, y + height - 34, x + width - 2, y + height - 2), fill="#25334b"
+        )
+        draw.text((x + 6, y + height - 26), f"{i+1:02}", fill="white", font_size=16)
+        draw.text(
+            (x + 32, y + height - 24),
+            name,
+            fill="white",
+            font_size=max(7, min(13, 310 // len(name))),
+        )
+        lines.append(
+            f'| {i+1} | {dest.name} | {pack} | {descriptions.get(dest.name,"")} |'
+        )
+    sheet.save(output / "hoja.png")
+    index.write_text("\n".join(lines) + "\n", encoding="utf8")
+    print(
+        f"{len(choices)} poses extraídas. Revisa referencias_poses/hoja.png, borra las que no quieras y después borra assets_crudos/personajes/"
     )
-    return key, (path.suffix.lower() == ".png", w * h), row
+
+
+def background_rows(previous=()):
+    folder = RAW / "fondos"
+    if not folder.is_dir():
+        raise SystemExit(f"Falta {folder}")
+    # Reutiliza la selección editada sin tener que decodificar todo el catálogo.
+    existing = {r["ruta"]: r for r in previous if r["tipo"] == "fondo"}
+    paths = sorted(
+        p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in api.EXT
+    )
+    png = {
+        str(p.with_suffix("")).casefold() for p in paths if p.suffix.lower() == ".png"
+    }
+    for path in paths:
+        if (
+            path.suffix.lower() == ".webp"
+            and str(path.with_suffix("")).casefold() in png
+        ):
+            continue
+        key = path.relative_to(ROOT).as_posix()
+        if key in existing:
+            yield existing[key]
+            continue
+        with Image.open(path) as im:
+            alpha = "A" in im.getbands() or "transparency" in im.info
+            transparent = "transparent" in path.stem.lower() or (
+                alpha and im.convert("RGBA").getchannel("A").getextrema()[0] < 245
+            )
+        yield dict(
+            ruta=key,
+            tipo="fondo",
+            incluir=not transparent,
+            notas="Fondo transparente" if transparent else "",
+        )
 
 
 def read_license(path):
@@ -171,7 +230,7 @@ def read_license(path):
 def pack_info():
     old = batch.read(WORK / "packs.json")
     packs = {}
-    for folder in sorted(RAW.iterdir()):
+    for folder in sorted((RAW / "fondos").iterdir()):
         if not folder.is_dir():
             continue
         texts = [
@@ -191,7 +250,7 @@ def pack_info():
 
 
 def pack_name(row):
-    return Path(row["ruta"]).parts[1]
+    return source(row).relative_to(RAW / "fondos").parts[0]
 
 
 def exclusions(rows, packs):
@@ -205,39 +264,25 @@ def exclusions(rows, packs):
         )
     }
     for r in rows:
-        if pack_name(r) in blocked:
+        if r["tipo"] == "fondo" and pack_name(r) in blocked:
             r["incluir"] = False
             if FRANCHISE not in r["notas"]:
                 r["notas"] = "; ".join(filter(None, [r["notas"], FRANCHISE]))
 
 
 def summary(rows, detail):
-    poses = defaultdict(list)
     places = defaultdict(list)
     for r in rows:
-        if not r["incluir"]:
-            continue
-        if r["tipo"] == "sprite" and r["canonica"]:
-            poses[r["personaje"]].append(r["pose"])
-        if r["tipo"] == "fondo":
+        if r["tipo"] == "fondo" and r["incluir"]:
             places[pack_name(r)].append(location(source(r)).casefold())
     if detail:
-        print("Personaje | Poses incluidas | Llamadas")
-        for char, values in sorted(poses.items()):
-            print(char, ", ".join(sorted(values)), len(values), sep=" | ")
         print("Pack de fondos | Lugares distintos | Variantes incluidas")
         for pack, values in sorted(places.items()):
             print(pack, len(set(values)), len(values), sep=" | ")
-    sprites = sum(map(len, poses.values()))
-    backgrounds = sum(map(len, places.values()))
-    print(f"{len(poses)} personajes, {sprites} poses, {backgrounds} fondos incluidos")
-    for mode, n in [
-        ("Todo con Gemini", sprites + backgrounds),
-        ("Fondos --local (US$0)", sprites),
-    ]:
-        print(
-            f"{mode}: {n} llamadas, normal US${n*COST:.4f}, batch US${n*batch.COSTO_IMAGEN_BATCH:.4f}"
-        )
+    n = sum(map(len, places.values()))
+    print(
+        f"{n} fondos incluidos. Local US$0. Gemini US${n*COST:.4f}, batch US${n*batch.COSTO_IMAGEN_BATCH:.4f}"
+    )
 
 
 def inventory(args):
@@ -245,51 +290,8 @@ def inventory(args):
         rows = batch.read(INV)
         exclusions(rows, batch.read(WORK / "packs.json"))
         return summary(rows, True)
-    if not RAW.is_dir():
-        raise SystemExit(f"Falta {RAW}")
+    rows = list(background_rows())
     packs = pack_info()
-    best = {}
-    for path in sorted(RAW.rglob("*")):
-        if path.suffix.lower() not in api.EXT or not path.is_file():
-            continue
-        item = describe(path)
-        if item:
-            key, rank, row = item
-            if key not in best or rank > best[key][0]:
-                best[key] = (rank, row)
-    rows = [r for _, r in best.values()]
-    low = {
-        source(r).name.lower()
-        for r in rows
-        if pack_name(r).lower() == "schoolminipack_1080p_png"
-    }
-    groups = defaultdict(list)
-    for r in rows:
-        if (
-            pack_name(r).lower() == "schoolminipack_4k"
-            and source(r).name.lower() in low
-        ):
-            r.update(incluir=False, notas="duplicado 4K")
-        if r["tipo"] == "sprite":
-            groups[r["personaje"], r["pose"]].append(r)
-    for group in groups.values():
-        # Conserva la ruta histórica <personaje>_base para los cuerpos default sin variantes.
-        if (
-            len(group) == 1
-            and group[0]["pose"] == "1"
-            and group[0]["expresion"].lower() == "default"
-        ):
-            group[0]["pose"] = "base"
-        chosen = min(
-            group,
-            key=lambda r: (
-                PRIORITY.get(r["expresion"].lower(), 4),
-                r["ruta"].casefold(),
-            ),
-        )
-        chosen.update(canonica=True, incluir=True)
-        if chosen["expresion"].lower() != "neutral":
-            chosen["notas"] = "sin neutral, revisar"
     exclusions(rows, packs)
     summary(rows, args.resumen)
     write_text(INV, json.dumps(rows, ensure_ascii=False, indent=2) + "\n", args)
@@ -319,11 +321,12 @@ def destination(r):
     name = (
         (r["id_destino"].strip() or f"{r['personaje']}_{r['pose']}")
         if sprite
-        else clean(source(r).stem)
+        else source(r).stem
     )
     if not name or Path(name).name != name or "\\" in name:
         raise ValueError(f"Nombre inválido: {name}")
-    return OUT / ("sprites" if sprite else "fondos") / (name + ".png")
+    folder = OUT / "sprites" if sprite else OUT / "fondos" / pack_name(r)
+    return folder / (name + ".png")
 
 
 def prepare(path, face):
@@ -409,7 +412,7 @@ def batches(rows, args):
             dest
             if sprite
             else (
-                path.relative_to(RAW).parts[0] if path.parent != RAW else "",
+                pack_name(r),
                 location(dest).casefold(),
             )
         )
@@ -555,11 +558,6 @@ def local_backgrounds(tasks, args):
 
 def generate(rows, args):
     sprite = args.command == "sprites"
-    prefix = "personaje_" if sprite else "fondo_"
-    refs = sorted(p for p in REF.glob(prefix + "*") if p.suffix.lower() in api.EXT)
-    prompt = (WORK / ("prompt_sprite.txt" if sprite else "prompt_fondo.txt")).read_text(
-        encoding="utf8"
-    )
     tasks = []
     copies = []
     for task in batches(rows, args):
@@ -572,6 +570,11 @@ def generate(rows, args):
             tasks.append(task)
     if args.local:
         return local_backgrounds(tasks, args)
+    prefix = "personaje_" if sprite else "fondo_"
+    refs = sorted(p for p in REF.glob(prefix + "*") if p.suffix.lower() in api.EXT)
+    prompt = (WORK / ("prompt_sprite.txt" if sprite else "prompt_fondo.txt")).read_text(
+        encoding="utf8"
+    )
     if not args.batch:
         print(f"{len(tasks)} llamadas, costo estimado US${len(tasks)*COST:.3f}")
         for path, dest, face, day in tasks:
@@ -679,7 +682,7 @@ def review(rows, args):
             and r["incluir"]
             and (kind != "sprites" or r["canonica"])
         }
-        files = sorted((OUT / kind).glob("*.png"))
+        files = sorted(p for p in originals if p.is_file())
         print(kind, len(files), "comparaciones en", folder, "(US$0)")
         if args.dry_run or not files:
             continue
@@ -705,27 +708,32 @@ def review(rows, args):
                 sheet.paste(im, (x + side * w + left, y + h - im.height), im)
                 if kind == "sprites" and side:
                     strip.paste(im, (i * w + left, h - im.height), im)
-            draw.text((x + 5, y + h + 5), path.stem, fill="black")
+            draw.text(
+                (x + 5, y + h + 5), str(path.relative_to(OUT / kind)), fill="black"
+            )
         sheet.save(folder / (kind + ".png"))
         if kind == "sprites":
             strip.save(folder / "todos_juntos.png")
 
 
 def credits(args):
-    if not RAW.is_dir():
-        raise SystemExit(f"Falta {RAW}")
+    if not (RAW / "fondos").is_dir():
+        raise SystemExit("Falta assets_crudos/fondos")
     lines = ["# Créditos"]
-    for pack in sorted(RAW.iterdir()):
+    for pack in sorted((RAW / "fondos").iterdir()):
         if not pack.is_dir():
             continue
         lines.append("## " + pack.name)
+        noraneko = pack.name.lower().startswith("noraneko_")
+        if noraneko:
+            lines.append("Fondos de Noraneko Games")
         licensed = False
         for p in sorted(pack.rglob("*")):
             if not p.is_file() or not (
                 p.suffix.lower() == ".txt" or p.name.lower().startswith("license")
             ):
                 continue
-            body = read_license(p)
+            body = read_license(p).rstrip()
             author = re.search(
                 r"(?im)^\s*(?:author|autor|artist|created by|by)\b\s*[:：-]?\s*(.+)$",
                 body,
@@ -734,6 +742,7 @@ def credits(args):
                 lines.append("Autor: " + author[1].strip())
             if body.strip() and (
                 p.name.lower().startswith("license")
+                or noraneko
                 or re.search(
                     r"(?i)licen[cs]e|licencia|permission|commercial use|free to use|CC[- ](?:BY|0)",
                     body,
@@ -744,7 +753,7 @@ def credits(args):
                 "### "
                 + str(p.relative_to(pack))
                 + "\n\n"
-                + "\n".join("    " + line for line in body.splitlines())
+                + "\n".join(("    " + line).rstrip() for line in body.splitlines())
             )
         if not licensed:
             lines.append("⚠ SIN LICENCIA — revisar la página de descarga")
@@ -761,7 +770,14 @@ def positive(value):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     subs = parser.add_subparsers(dest="command", required=True)
-    for name in ("inventario", "sprites", "fondos", "revisar", "creditos"):
+    for name in (
+        "inventario",
+        "sprites",
+        "fondos",
+        "revisar",
+        "creditos",
+        "poses-extraer",
+    ):
         sub = subs.add_parser(name)
         for flag in ("dry-run", "rehacer", "si"):
             sub.add_argument("--" + flag, action="store_true")
@@ -784,13 +800,20 @@ def main(argv=None):
     batch.validate(parser, args)
     if args.local and args.batch:
         parser.error("--local y --batch son incompatibles")
+    if args.command == "poses-extraer":
+        return extract_poses(args)
     if args.command == "inventario":
         return inventory(args)
     if args.command == "creditos":
         return credits(args)
-    if not INV.exists():
-        parser.error("Ejecuta inventario primero")
-    rows = json.loads(INV.read_text(encoding="utf8"))
+    if not INV.exists() and args.command == "sprites":
+        parser.error("sprites requiere un inventario de sprites preparado manualmente")
+    rows = batch.read(INV) if INV.exists() else []
+    if args.command == "fondos" or (
+        args.command == "revisar" and (RAW / "fondos").is_dir()
+    ):
+        backgrounds = list(background_rows(rows))
+        rows = [r for r in rows if r["tipo"] != "fondo"] + backgrounds
     exclusions(rows, batch.read(WORK / "packs.json"))
     if args.command == "revisar":
         return review(rows, args)

@@ -159,7 +159,21 @@ class Batch(unittest.TestCase):
             im = Image.new("RGBA", (60, 120))
             im.paste((150, 0, i, 255), (10, 10, 50, 110))
             im.save(path)
-        self.cli("normalizar.py inventario")
+        rows = [
+            dict(
+                ruta=f"assets_crudos/P{i}/P{i}_default.png",
+                tipo="sprite",
+                personaje=f"P{i}",
+                pose="base",
+                expresion="default",
+                incluir=True,
+                canonica=True,
+                id_destino="",
+                notas="",
+            )
+            for i in range(n)
+        ]
+        (self.root / "normalizar/inventario.json").write_text(json.dumps(rows))
         return self.root / "normalizar/salida/sprites/P0_base.png"
 
     def collect(self):
@@ -253,14 +267,14 @@ class Batch(unittest.TestCase):
         self.assertTrue((self.root / "salida/F_09/sprites/F_09_cita_amor.png").exists())
 
     def test_days(self):
-        folder = self.root / "assets_crudos/Train"
+        folder = self.root / "assets_crudos/fondos/Train"
         folder.mkdir(parents=True)
         for variant in ["Day", "Night", "Day_Rain"]:
             Image.new("RGB", (160, 90), "purple").save(folder / f"Train_{variant}.png")
         self.cli("normalizar.py inventario")
         self.cli("normalizar.py fondos --batch --esperar --intervalo 1 --si")
         self.assertEqual(list(map(len, self.s.jobs)), [1, 2])
-        day = (self.root / "normalizar/salida/fondos/Train_Day.png").read_bytes()
+        day = (self.root / "normalizar/salida/fondos/Train/Train_Day.png").read_bytes()
         for row in self.s.jobs[1]:
             uri = parts(row)[1]["file_data"]["file_uri"]
             self.assertEqual(self.s.files[uri.removeprefix(self.s.url + "/")], day)
@@ -281,3 +295,29 @@ class Batch(unittest.TestCase):
         self.assertEqual(
             len(json.loads((self.root / "batch/trabajos.json").read_text())), 2
         )
+
+    def test_ref_batch(self):
+        base = self.root / "bases/F_09.png"
+        ref = self.root / "referencias_poses/pose.png"
+        for path, color in [(base, "red"), (ref, "blue")]:
+            path.parent.mkdir()
+            Image.new("RGB", (10, 10), color).save(path)
+        config = {
+            "F_09": {
+                "poses": {
+                    name: {"ref": "referencias_poses/pose.png", "desc": name}
+                    for name in ["uno", "dos"]
+                }
+            }
+        }
+        (self.root / "personajes.json").write_text(json.dumps(config))
+        self.assertIn("F_09/uno", self.cli("personaje.py poses --listar-refs"))
+        self.cli("personaje.py poses --batch --si")
+        self.assertEqual(list(self.s.files.values()).count(ref.read_bytes()), 1)
+        self.assertEqual(len(self.s.jobs[0]), 2)
+        for row in self.s.jobs[0]:
+            images = [
+                self.s.files[p["file_data"]["file_uri"].removeprefix(self.s.url + "/")]
+                for p in parts(row)[:-1]
+            ]
+            self.assertEqual(images, [base.read_bytes(), ref.read_bytes()])

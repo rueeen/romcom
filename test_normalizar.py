@@ -58,22 +58,36 @@ class Pipeline(unittest.TestCase):
         p.parent.mkdir(parents=True, exist_ok=True)
         im.save(p)
 
-    def test_sprite(self):
-        base = "Veronika_png/arms_back_png/arms_back_"
-        self.save(base + "Neutral.png", self.body)
-        self.save(base + "Neutral.webp", self.body)
-        self.save(base + "Neutral_50.png", self.body.resize((50, 100)))
-        self.save(base + "Happy.png", self.body)
-        n.main(["inventario", "--dry-run"])
-        self.assertFalse(n.INV.exists())
-        n.main(["inventario"])
-        rows = json.loads(n.INV.read_text())
-        self.assertEqual(len(rows), 2)
-        (chosen,) = [r for r in rows if r["canonica"]]
-        self.assertEqual(chosen["expresion"], "Neutral")
-        self.assertTrue(chosen["ruta"].endswith("Neutral.png"))
-        chosen["id_destino"] = "F_09"
+    def manual_sprites(self, name, pose, path, face=None, ident=""):
+        # El comando histórico sprites admite inventarios escritos a mano.
+        row = dict(
+            ruta="assets_crudos/" + path,
+            tipo="sprite",
+            personaje=name,
+            pose=pose,
+            expresion="",
+            incluir=True,
+            canonica=True,
+            id_destino=ident,
+            notas="",
+        )
+        rows = [row]
+        if face:
+            rows.append(
+                dict(
+                    row,
+                    ruta="assets_crudos/" + face,
+                    tipo="cara",
+                    expresion="default",
+                    incluir=False,
+                )
+            )
         n.INV.write_text(json.dumps(rows))
+
+    def test_sprite(self):
+        path = "Veronika_png/arms_back_png/arms_back_Neutral.png"
+        self.save(path, self.body)
+        self.manual_sprites("Veronika", "arms_back", path, ident="F_09")
         args = ["sprites", "--si", "--ids", "F_09"]
         n.main(args + ["--dry-run"])
         self.http.assert_not_called()
@@ -91,7 +105,9 @@ class Pipeline(unittest.TestCase):
         self.save("Abigail/png/Abigail_hand-on-hip.png", self.body)
         path = "Abigail/png/faces/Abigail_face-default.png"
         self.save(path, Image.new("RGBA", (5, 5)))
-        n.main(["inventario"])
+        self.manual_sprites(
+            "Abigail", "hand-on-hip", "Abigail/png/Abigail_hand-on-hip.png", path
+        )
         n.main(["sprites", "--si"])
         self.http.assert_not_called()
         face = Image.new("RGBA", self.body.size)
@@ -103,7 +119,7 @@ class Pipeline(unittest.TestCase):
 
     def test_retry(self):
         self.save("Pack/Pack_default.png", self.body)
-        n.main(["inventario"])
+        self.manual_sprites("Pack", "base", "Pack/Pack_default.png")
         echo = self.http.side_effect
         busy = Mock(status_code=429, text="busy")
         busy.json.return_value = {}
@@ -120,11 +136,12 @@ class Pipeline(unittest.TestCase):
     def test_background(self):
         for s in ("Night", "Day", "Day_Rain", "Transparent"):
             self.save(
-                "Train/Train_" + s + ".png", Image.new("RGB", (160, 90), "purple")
+                "fondos/Train/Train_" + s + ".png",
+                Image.new("RGB", (160, 90), "purple"),
             )
         n.main(["inventario"])
         n.main(["fondos", "--si", "--limit", "1"])
-        with Image.open(n.OUT / "fondos/Train_Day.png") as im:
+        with Image.open(n.OUT / "fondos/Train/Train_Day.png") as im:
             self.assertEqual(im.size, (1920, 1080))
         n.main(["fondos", "--si"])
         parts = [
@@ -136,80 +153,120 @@ class Pipeline(unittest.TestCase):
         self.assertIn("SIN LICENCIA", (n.WORK / "CREDITOS.md").read_text())
 
     def test_grupos_reales(self):
-        sprite = Image.new("RGBA", (10, 10), "red")
-        cases = {
-            "Characters set 1/Ayanami/Ayanami_Angry_2.png": ("Ayanami", "2", "Angry"),
-            "Characters set 1/Ayanami/Ayanami_Smile.png": ("Ayanami", "1", "Smile"),
-            "Hiyori_1080p_PNG/hiyori_outing_angrysmile.png": (
-                "hiyori",
-                "outing",
-                "angrysmile",
-            ),
-            "Hiyori_1080p_PNG/hiyori_schoolsummer_blushtalking.png": (
-                "hiyori",
-                "schoolsummer",
-                "blushtalking",
-            ),
-            "Hiyori_1080p_PNG/hiyori_schoolwinter_normal.png": (
-                "hiyori",
-                "schoolwinter",
-                "normal",
-            ),
-            "png/angry.PNG": ("png_suelto", "1", "angry"),
-            "png/annoyed_2.PNG": ("png_suelto", "2", "annoyed"),
-            "png/smile.PNG": ("png_suelto", "1", "smile"),
-            "png/normal.PNG": ("png_suelto", "1", "normal"),
-            "lacie/lc_neutral.png": ("lacie", "1", "neutral"),
-            "lacie/lc_blush2.png": ("lacie", "1", "blush2"),
-            "liz_png/Liz_home/Liz_home_angry.png": ("liz", "home", "angry"),
-            "png/maomao_front.png": ("maomao", "front", ""),
+        expected = {
+            "Veronika_png/arms_back_png/arms_back_Neutral.png": "Veronika_arms_back",
+            "png/Abigail_hand-on-hip.png": "Abigail_hand-on-hip",
+            "Hiyori_1080p_PNG/hiyori_outing_angrysmile.png": "Hiyori_outing",
+            "Hiyori_1080p_PNG/hiyori_schoolsummer_normal.png": "Hiyori_schoolsummer",
+            "Hiyori_1080p_PNG/hiyori_schoolwinter_default.png": "Hiyori_schoolwinter",
+            "Characters set 1/Ayanami/Ayanami_Angry_2.png": "Characters set 1_Ayanami_2",
+            "Characters set 1/Ayanami/Ayanami_Smile.png": "Characters set 1_Ayanami_1",
+            "png/Lea_3.png": "Lea_3",
+            "png/maomao_front.png": "maomao_front",
+            "png/normal.PNG": "png_suelto_1",
+            "png/annoyed_2.PNG": "png_suelto_2",
+            "liz_png/Liz_home/Liz_home_angry.png": "liz_home",
+            "lacie/lc_neutral.png": "lacie_1",
+            "Coral/coral_default.png": "Coral_1",
         }
-        for name in cases:
-            self.save(name, sprite)
-        self.save("lacie/cover.png", sprite)
-        self.save(
-            "Noraneko_Backgrounds_Pack_3/Temple_Summer_Day.png",
-            Image.new("RGB", (15, 10)),
-        )
-        for pack in ("SchoolMiniPack_4K", "SchoolMiniPack_1080p_PNG"):
-            self.save(pack + "/smp_roof_day2.png", Image.new("RGB", (16, 9)))
-        n.main(["inventario", "--resumen"])
-        rows = {r["ruta"].split("/", 1)[1]: r for r in json.loads(n.INV.read_text())}
-        for name, expected in cases.items():
-            with self.subTest(name=name):
-                r = rows[name]
-                self.assertEqual(r["tipo"], "sprite")
-                self.assertEqual((r["personaje"], r["pose"], r["expresion"]), expected)
-        self.assertTrue(rows["png/normal.PNG"]["incluir"])
-        self.assertFalse(rows["png/smile.PNG"]["incluir"])
-        self.assertEqual(rows["png/normal.PNG"]["notas"], "sin neutral, revisar")
-        self.assertFalse(rows["lacie/cover.png"]["incluir"])
-        self.assertEqual(rows["lacie/cover.png"]["notas"], "portada del pack")
+        for path in expected:
+            self.save("personajes/" + path, Image.new("RGBA", (10, 10), "red"))
+        for path in [
+            "png/faces/Abigail_face-default.png",
+            "png/angry.PNG",
+            "png/smile.PNG",
+            "png/Lea_3.webp",
+            "png/png_50/Lea_4.png",
+            "png/Lea_5_50.png",
+            "lacie/cover.png",
+            "lacie/lc_blush.png",
+            "Veronika_png/arms_back_png/arms_back_Angry.png",
+            "Coral/coral_smile.png",
+            "Characters set 1/Ayanami/Ayanami_Angry.png",
+            "Hiyori_1080p_PNG/hiyori_schoolsummer_blushtalking.png",
+        ]:
+            self.save("personajes/" + path, Image.new("RGBA", (10, 10), "blue"))
+        n.main(["poses-extraer"])
+        folder = n.ROOT / "referencias_poses"
         self.assertEqual(
-            rows["Noraneko_Backgrounds_Pack_3/Temple_Summer_Day.png"]["tipo"], "fondo"
+            {p.stem for p in folder.glob("*.png")}, set(expected.values()) | {"hoja"}
         )
-        self.assertTrue(rows["SchoolMiniPack_1080p_PNG/smp_roof_day2.png"]["incluir"])
-        self.assertFalse(rows["SchoolMiniPack_4K/smp_roof_day2.png"]["incluir"])
-        self.assertEqual(
-            rows["SchoolMiniPack_4K/smp_roof_day2.png"]["notas"], "duplicado 4K"
-        )
+        index = (folder / "indice.md").read_text()
+        for name in expected.values():
+            self.assertIn(name + ".png", index)
+            with Image.open(folder / (name + ".png")) as im:
+                self.assertEqual(im.getpixel((0, 0)), (255, 0, 0, 255))
+        self.assertTrue((n.RAW / "personajes/lacie/cover.png").exists())
+        self.http.assert_not_called()
+
+    def test_pose_alta(self):
+        self.save("personajes/png/Lea_1.PNG", Image.new("RGBA", (500, 1000), "red"))
+        n.main(["poses-extraer", "--dry-run"])
+        folder = n.ROOT / "referencias_poses"
+        self.assertFalse(folder.exists())
+        n.main(["poses-extraer"])
+        with Image.open(folder / "Lea_1.png") as im:
+            self.assertEqual(im.size, (384, 768))
 
     def test_licencia(self):
-        self.save("lacie/lc_neutral.png", self.body)
-        self.save("otro/otro_normal.png", self.body)
-        note = "Character is owned by an artist from the series Pandora Hearts."
-        (n.RAW / "lacie/note.txt").write_text(note)
+        self.save("fondos/Noraneko_Pack/Sala.png", Image.new("RGB", (10, 10), "blue"))
+        self.save("personajes/lacie/lc_neutral.png", self.body)
+        (n.RAW / "personajes/lacie/ReadMe.txt").write_text("Solo referencia")
+        (n.RAW / "fondos/Noraneko_Pack/ReadMe.txt").write_text("Credit Noraneko Games")
         n.main(["inventario"])
-        path = n.WORK / "packs.json"
-        packs = json.loads(path.read_text())
-        self.assertEqual(packs["lacie"]["licencia"], note)
-        self.assertFalse(json.loads(n.INV.read_text())[0]["incluir"])
-        packs["otro"]["franquicia"] = "Serie"
-        path.write_text(json.dumps(packs))
-        n.main(["sprites", "--si"])
-        self.http.assert_not_called()
-        n.main(["inventario", "--rehacer"])
-        self.assertFalse(any(r["incluir"] for r in json.loads(n.INV.read_text())))
+        self.assertEqual([r["tipo"] for r in json.loads(n.INV.read_text())], ["fondo"])
+        n.main(["creditos"])
+        text = (n.WORK / "CREDITOS.md").read_text()
+        self.assertIn("Credit Noraneko Games", text)
+        self.assertNotIn("Solo referencia", text)
+
+    def test_pose_con_referencia(self):
+        from argparse import Namespace
+        import base64
+
+        n.api.BASES.mkdir()
+        base = n.api.BASES / "F_01.png"
+        Image.new("RGB", (10, 10), "red").save(base)
+        ref = n.ROOT / "referencias_poses/pose.png"
+        ref.parent.mkdir()
+        Image.new("RGB", (10, 10), "blue").save(ref)
+        args = Namespace(
+            chars=None,
+            pose=None,
+            batch=False,
+            rehacer=True,
+            limit=None,
+            dry_run=False,
+            si=True,
+            pausa=0,
+            workers=1,
+        )
+        poses = {
+            "ref": {"desc": "happy", "ref": "referencias_poses/pose.png"},
+            "original": "smiling",
+        }
+        with patch.object(
+            n.api, "config", return_value={"F_01": {"poses": poses}}
+        ), patch.object(n.api, "SALIDA", n.ROOT / "salida"):
+            n.api.etapa_poses(args)
+            self.assertEqual(self.http.call_count, 2)
+            parts = self.http.call_args_list[0].kwargs["json"]["contents"][0]["parts"]
+            self.assertEqual(
+                [base64.b64decode(p["inline_data"]["data"]) for p in parts[:-1]],
+                [base.read_bytes(), ref.read_bytes()],
+            )
+            self.assertIn("POSE REFERENCE ONLY", parts[-1]["text"])
+            self.assertEqual(
+                len(self.http.call_args_list[1].kwargs["json"]["contents"][0]["parts"]),
+                2,
+            )
+            self.http.reset_mock()
+            args.pose = ["ref"]
+            poses["ref"]["ref"] = "referencias_poses/ausente.png"
+            with patch("builtins.print") as info:
+                n.api.etapa_poses(args)
+                self.assertIn("ausente.png", str(info.call_args_list))
+            self.http.assert_not_called()
 
     def test_bases(self):
         n.api.BASES.mkdir()
@@ -252,16 +309,20 @@ class Pipeline(unittest.TestCase):
             ask.assert_called_once()
 
     def test_fondos_local(self):
-        self.save("Pack/Sala.png", Image.new("RGB", (16, 9), "black"))
+        self.save("fondos/Pack/Sala.png", Image.new("RGB", (10, 10), "black"))
+        self.save("fondos/Otro/Sala.png", Image.new("RGBA", (10, 10), (10, 10, 10, 0)))
         n.main(["inventario"])
         (n.WORK / "filtro_fondo.json").write_bytes(
             (Path(__file__).parent / "normalizar/filtro_fondo.json").read_bytes()
         )
-        dest = n.OUT / "fondos/Sala.png"
+        dest = n.OUT / "fondos/Pack/Sala.png"
         with patch.dict(os.environ, GEMINI_API_KEY=""):
+            self.save("fondos/Extra/Sala.png", Image.new("RGB", (10, 10), "red"))
             n.main(["fondos", "--local", "--dry-run"])
             self.assertFalse(dest.exists())
             n.main(["fondos", "--local"])
+            self.assertTrue((n.OUT / "fondos/Extra/Sala.png").exists())
+            self.assertFalse((n.OUT / "fondos/Otro/Sala.png").exists())
             with Image.open(dest) as im:
                 self.assertEqual(im.size, (1920, 1080))
                 self.assertGreater(im.getextrema()[0][0], 0)

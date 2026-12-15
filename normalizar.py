@@ -1,0 +1,491 @@
+"""Inventario, normalización y revisión de recursos para la novela visual."""
+
+import argparse
+import io
+import json
+import os
+import re
+import shutil
+import tempfile
+from threading import Event
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageOps, ImageFilter
+import personaje as api
+
+ROOT = Path(__file__).resolve().parent
+RAW = ROOT / "assets_crudos"
+REF = ROOT / "estilo_referencia"
+WORK = ROOT / "normalizar"
+INV = WORK / "inventario.json"
+OUT = WORK / "salida"
+COST = 0.039
+
+
+def clean(s):
+    return re.sub(r"(?i)(?:[_-](?:png|webp|50%?|100%?))+$", "", s)
+
+
+def describe(path):
+    rel = path.relative_to(RAW)
+    dirs = [
+        clean(d)
+        for d in rel.parts[:-1]
+        if clean(d).lower() not in ("png", "webp", "50", "100")
+    ]
+    name = clean(path.stem)
+    char = dirs[0] if dirs else name.split("_")[0]
+    pose = expr = notes = ""
+    with Image.open(path) as im:
+        w, h = im.size
+        alpha = "A" in im.getbands() or "transparency" in im.info
+        transparent = alpha and im.convert("RGBA").getchannel("A").getextrema()[0] < 245
+    if any(d.lower() == "faces" for d in dirs):
+        kind = "cara"
+        expr = re.split(r"(?i)face[-_]", name)[-1]
+    elif abs(w / h - 16 / 9) < 0.22:
+        kind = "fondo"
+        char = ""
+        if transparent or "transparent" in name.lower():
+            notes = "Fondo transparente"
+    elif alpha and h > w:
+        kind = "sprite"
+        stem = re.sub("^" + re.escape(char) + "[_-]", "", name, flags=re.I)
+        if len(dirs) > 1:
+            pose = dirs[-1]
+            expr = re.sub("^" + re.escape(pose) + "[_-]?", "", stem, flags=re.I)
+        else:
+            match = re.search(
+                r"(?i)(?:^|_)(neutral|default|happy|sad|angry|smile|surprised|blush|cry)$",
+                stem,
+            )
+            pose = (stem[: match.start()] if match else stem) or "base"
+            expr = match[1] if match else ""
+    else:
+        print("Sin clasificar:", rel)
+        return
+    row = dict(
+        ruta=path.relative_to(ROOT).as_posix(),
+        tipo=kind,
+        personaje=char,
+        pose=pose,
+        expresion=expr,
+        canonica=False,
+        incluir=kind == "fondo" and not notes,
+        id_destino="",
+        notas=notes,
+    )
+    key = (tuple(d.casefold() for d in dirs), name.casefold())
+    return key, (path.suffix.lower() == ".png", w * h), row
+
+
+def inventory(args):
+    if not RAW.is_dir():
+        raise SystemExit(f"Falta {RAW}")
+    best = {}
+    for path in sorted(RAW.rglob("*")):
+        if path.suffix.lower() not in api.EXT or not path.is_file():
+            continue
+        item = describe(path)
+        if item:
+            key, rank, row = item
+            if key not in best or rank > best[key][0]:
+                best[key] = (rank, row)
+    rows = [r for _, r in best.values()]
+    groups = defaultdict(list)
+    for r in rows:
+        if r["tipo"] == "sprite":
+            groups[r["personaje"], r["pose"]].append(r)
+    for group in groups.values():
+        order = ["neutral", "default", ""]
+        chosen = min(
+            group,
+            key=lambda r: (
+                order.index(r["expresion"].lower())
+                if r["expresion"].lower() in order
+                else 3
+            ),
+        )
+        chosen.update(canonica=True, incluir=True)
+        if chosen["expresion"].lower() not in order:
+            chosen["notas"] = "Sin neutral/default, revisar"
+    n = sum(r["incluir"] for r in rows)
+    print(
+        f"{len({c for c,p in groups})} personajes, {len(groups)} poses, {sum(r['tipo']=='fondo' for r in rows)} fondos, {n} imágenes a normalizar (~US${n*COST:.3f})"
+    )
+    write_text(INV, json.dumps(rows, ensure_ascii=False, indent=2) + "\n", args)
+
+
+def write_text(path, data, args):
+    print(path, "(US$0)")
+    if args.dry_run:
+        return
+    if path.exists() and not args.rehacer:
+        raise SystemExit("Ya existe. Usa --rehacer para reemplazarlo.")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(data, encoding="utf8")
+
+
+def source(row):
+    path = (ROOT / row["ruta"]).resolve()
+    if not path.is_relative_to(RAW):
+        raise ValueError("Ruta fuera de assets_crudos")
+    return path
+
+
+def destination(r):
+    sprite = r["tipo"] == "sprite"
+    name = (
+        (r["id_destino"].strip() or f"{r['personaje']}_{r['pose']}")
+        if sprite
+        else clean(source(r).stem)
+    )
+    if not name or Path(name).name != name or "\\" in name:
+        raise ValueError(f"Nombre inválido: {name}")
+    return OUT / ("sprites" if sprite else "fondos") / (name + ".png")
+
+
+def prepare(path, face):
+    im = Image.open(path).convert("RGBA")
+    if face:
+        im.alpha_composite(Image.open(face).convert("RGBA"))
+    if im.height > 1024:
+        im.thumbnail((im.width, 1024), Image.Resampling.LANCZOS)
+    bg = Image.new("RGB", im.size, "#00ff00")
+    bg.paste(im, mask=im.getchannel("A"))
+    return bg
+
+
+def key_sprite(im, height, canvas):
+    rgb = im.convert("RGB")
+    h, s, v = np.asarray(rgb.convert("HSV"), dtype=float).transpose(2, 0, 1)
+    # El tono de verde puro es 85 en la escala de Pillow (0..255).
+    key = (
+        np.clip((31 - abs(h - 85)) / 12, 0, 1)
+        * np.clip((s - 55) / 90, 0, 1)
+        * np.clip((v - 45) / 75, 0, 1)
+    )
+    alpha = Image.fromarray(((1 - key) * 255).astype("uint8"))
+    edge = np.asarray(alpha.filter(ImageFilter.MinFilter(5))) < 255
+    pixels = np.array(rgb)
+    red, green, blue = pixels.transpose(2, 0, 1)
+    green[edge] = np.minimum(green, np.maximum(red, blue))[edge]
+    fg = Image.fromarray(pixels)
+    fg.putalpha(alpha)
+    box = alpha.getbbox()
+    if not box:
+        raise ValueError("No quedó contenido tras quitar el verde")
+    fg = fg.crop(box)
+    width = max(1, round(fg.width * height / fg.height))
+    if width > canvas[0] or height > canvas[1]:
+        raise ValueError("Amplía el lienzo para evitar recortes")
+    result = Image.new("RGBA", canvas)
+    result.paste(
+        fg.resize((width, height), Image.Resampling.LANCZOS),
+        ((canvas[0] - width) // 2, canvas[1] - height),
+    )
+    return result
+
+
+def location(path):
+    return re.split(
+        r"(?i)[_-](?:day|night|rain|fog|sunset|evening|morning|dusk|dawn|snow|transparent)(?:[_-]|$)",
+        path.stem,
+    )[0]
+
+
+def batches(rows, args):
+    sprite = args.command == "sprites"
+    faces = {
+        r["personaje"]: source(r)
+        for r in rows
+        if r["tipo"] == "cara" and r["expresion"].lower() == "default"
+    }
+    groups = defaultdict(list)
+    seen = set()
+    for r in rows:
+        if not r["incluir"] or r["tipo"] != ("sprite" if sprite else "fondo"):
+            continue
+        if sprite and not r["canonica"]:
+            continue
+        dest = destination(r)
+        if args.ids and dest.stem not in args.ids:
+            continue
+        if dest in seen:
+            raise SystemExit(f"Destino duplicado: {dest}. Revisa el inventario.")
+        seen.add(dest)
+        path = source(r)
+        face = faces.get(r["personaje"]) if sprite else None
+        if face:
+            with Image.open(path) as body, Image.open(face) as layer:
+                if body.size != layer.size:
+                    print("Omitido por tamaño de cara incompatible:", path)
+                    continue
+        group = (
+            dest
+            if sprite
+            else (
+                path.relative_to(RAW).parts[0] if path.parent != RAW else "",
+                location(dest).casefold(),
+            )
+        )
+        groups[group].append((path, dest, face))
+    for group in groups.values():
+        day = None
+        if not sprite:
+            day = next(
+                (
+                    d
+                    for _, d, _ in group
+                    if re.fullmatch(re.escape(location(d)) + r"[_-]day", d.stem, re.I)
+                ),
+                None,
+            )
+            group.sort(key=lambda t: t[1] != day)
+        for path, dest, face in group:
+            yield path, dest, face, day if day != dest else None
+
+
+def generate(rows, args):
+    sprite = args.command == "sprites"
+    prefix = "personaje_" if sprite else "fondo_"
+    refs = sorted(p for p in REF.glob(prefix + "*") if p.suffix.lower() in api.EXT)
+    prompt = (WORK / ("prompt_sprite.txt" if sprite else "prompt_fondo.txt")).read_text(
+        encoding="utf8"
+    )
+    tasks = []
+    copies = []
+    for task in batches(rows, args):
+        path, dest, face, day = task
+        if dest.exists() and not args.rehacer:
+            if args.copiar_a_bases and not (api.BASES / dest.name).exists():
+                copies.append(dest)
+            continue
+        if args.limit is None or len(tasks) < args.limit:
+            tasks.append(task)
+    print(f"{len(tasks)} llamadas, costo estimado US${len(tasks)*COST:.3f}")
+    for path, dest, face, day in tasks:
+        print(path, "->", dest, "referencia adicional: " + day.name if day else "")
+    for dest in copies:
+        print("Copiar a bases:", dest.name)
+    if args.dry_run or not (tasks or copies):
+        return
+    if tasks:
+        if sprite and not 1 <= len(refs) <= 3:
+            raise SystemExit("Se requieren de 1 a 3 referencias personaje_*")
+        if not sprite and len(refs) > 2:
+            raise SystemExit("Máximo 2 referencias fondo_*")
+        api.cargar_env()
+        if not os.getenv("GEMINI_API_KEY"):
+            raise SystemExit("Falta GEMINI_API_KEY")
+        if not args.si and input("¿Continuar? (s/n) ").strip().lower() != "s":
+            return
+    api.LOG = WORK / "log.csv"
+
+    def copy_base(dest):
+        base = api.BASES / dest.name
+        if args.copiar_a_bases and (args.rehacer or not base.exists()):
+            base.parent.mkdir(exist_ok=True)
+            shutil.copyfile(dest, base)
+
+    for dest in copies:
+        copy_base(dest)
+    failed = set()
+    stop = Event()
+
+    def run(task):
+        if stop.is_set():
+            return
+        path, dest, face, day = task
+        try:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+                first = path
+                if sprite:
+                    first = Path(tmp) / "input.png"
+                    prepare(path, face).save(first)
+                images = [first, *refs]
+                if day:
+                    if day in failed or not day.exists():
+                        raise ValueError("Falta versión de día válida")
+                    images.append(day)
+                data = api.gemini_imagen(
+                    prompt,
+                    images,
+                    "2:3" if sprite else "16:9",
+                    api.modelo_sprites() if sprite else api.modelo_cg(),
+                )
+                with Image.open(io.BytesIO(data)) as im:
+                    result = (
+                        key_sprite(im, args.altura, args.lienzo)
+                        if sprite
+                        else ImageOps.fit(
+                            im.convert("RGB"),
+                            (1920, 1080),
+                            method=Image.Resampling.LANCZOS,
+                        )
+                    )
+                    temp = Path(tmp) / "result.png"
+                    result.save(temp)
+                    temp.replace(dest)
+            copy_base(dest)
+            api.registrar(
+                args.command, dest.stem, str(path.relative_to(ROOT)), dest.name, "ok"
+            )
+        except Exception as exc:
+            api.registrar(
+                args.command,
+                dest.stem,
+                str(path.relative_to(ROOT)),
+                dest.name,
+                "error",
+                str(exc),
+            )
+            print("Error:", path, exc)
+            if isinstance(exc, api.PermisoError):
+                stop.set()
+                raise SystemExit("Proceso detenido por permisos o cuota")
+            return dest
+
+    # Los fondos dependen del resultado anterior. Solo paralelizamos sprites.
+    if sprite:
+        with ThreadPoolExecutor(max_workers=args.workers) as pool:
+            failed.update(filter(None, pool.map(run, tasks)))
+    else:
+        for task in tasks:
+            error = run(task)
+            if error:
+                failed.add(error)
+    if failed:
+        raise SystemExit(
+            f"{len(failed)} entradas fallidas. Consulta normalizar/log.csv"
+        )
+
+
+def review(rows, args):
+    folder = WORK / "revision"
+    for kind in ("sprites", "fondos"):
+        originals = {
+            destination(r): source(r)
+            for r in rows
+            if r["tipo"] == kind[:-1]
+            and r["incluir"]
+            and (kind != "sprites" or r["canonica"])
+        }
+        files = sorted((OUT / kind).glob("*.png"))
+        print(kind, len(files), "comparaciones en", folder, "(US$0)")
+        if args.dry_run or not files:
+            continue
+        folder.mkdir(exist_ok=True)
+        w, h = (240, 360) if kind == "sprites" else (480, 270)
+        cols = min(2, len(files))
+        sheet = Image.new(
+            "RGB",
+            (cols * w * 2, ((len(files) + cols - 1) // cols) * (h + 30)),
+            "#cccccc",
+        )
+        draw = ImageDraw.Draw(sheet)
+        if kind == "sprites":
+            strip = Image.new("RGB", (w * len(files), h), "#cccccc")
+        for i, path in enumerate(files):
+            x, y = i % cols * w * 2, i // cols * (h + 30)
+            for side, p in enumerate((originals.get(path), path)):
+                if not p or not p.exists():
+                    continue
+                im = Image.open(p).convert("RGBA")
+                im.thumbnail((w, h))
+                left = (w - im.width) // 2
+                sheet.paste(im, (x + side * w + left, y + h - im.height), im)
+                if kind == "sprites" and side:
+                    strip.paste(im, (i * w + left, h - im.height), im)
+            draw.text((x + 5, y + h + 5), path.stem, fill="black")
+        sheet.save(folder / (kind + ".png"))
+        if kind == "sprites":
+            strip.save(folder / "todos_juntos.png")
+
+
+def credits(args):
+    if not RAW.is_dir():
+        raise SystemExit(f"Falta {RAW}")
+    lines = ["# Créditos"]
+    for pack in sorted(RAW.iterdir()):
+        if not pack.is_dir():
+            continue
+        lines.append("## " + pack.name)
+        licensed = False
+        for p in sorted(pack.rglob("*")):
+            if not p.is_file() or not (
+                p.suffix.lower() == ".txt" or p.name.lower().startswith("license")
+            ):
+                continue
+            data = p.read_bytes()
+            try:
+                body = data.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                body = data.decode("cp1252", errors="replace")
+            author = re.search(
+                r"(?im)^\s*(?:author|autor|artist|created by|by)\b\s*[:：-]?\s*(.+)$",
+                body,
+            )
+            if author:
+                lines.append("Autor: " + author[1].strip())
+            if body.strip() and (
+                p.name.lower().startswith("license")
+                or re.search(
+                    r"(?i)licen[cs]e|licencia|permission|commercial use|free to use|CC[- ](?:BY|0)",
+                    body,
+                )
+            ):
+                licensed = True
+            lines.append(
+                "### "
+                + str(p.relative_to(pack))
+                + "\n\n"
+                + "\n".join("    " + line for line in body.splitlines())
+            )
+        if not licensed:
+            lines.append("⚠ SIN LICENCIA — revisar la página de descarga")
+    write_text(WORK / "CREDITOS.md", "\n\n".join(lines) + "\n", args)
+
+
+def positive(value):
+    n = int(value)
+    if n <= 0:
+        raise argparse.ArgumentTypeError("Se requiere un entero positivo")
+    return n
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    subs = parser.add_subparsers(dest="command", required=True)
+    for name in ("inventario", "sprites", "fondos", "revisar", "creditos"):
+        sub = subs.add_parser(name)
+        for flag in ("dry-run", "rehacer", "si"):
+            sub.add_argument("--" + flag, action="store_true")
+        sub.set_defaults(ids=None, copiar_a_bases=False)
+        if name in ("sprites", "fondos"):
+            sub.add_argument("--limit", type=positive)
+        if name == "sprites":
+            sub.add_argument("--ids", nargs="+")
+            sub.add_argument("--workers", type=positive, default=1)
+            sub.add_argument("--altura", type=positive, default=1200)
+            sub.add_argument("--lienzo", type=positive, nargs=2, default=(900, 1350))
+            sub.add_argument("--copiar-a-bases", action="store_true")
+    args = parser.parse_args(argv)
+    if args.command == "inventario":
+        return inventory(args)
+    if args.command == "creditos":
+        return credits(args)
+    if not INV.exists():
+        parser.error("Ejecuta inventario primero")
+    rows = json.loads(INV.read_text(encoding="utf8"))
+    if args.command == "revisar":
+        return review(rows, args)
+    generate(rows, args)
+
+
+if __name__ == "__main__":
+    main()

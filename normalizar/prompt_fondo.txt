@@ -1,0 +1,3 @@
+Redraw this background illustration in the art style of the reference image(s): late-1990s anime OVA background painting — hand-painted look, soft painterly shading, slightly muted film-like colors, clean architectural lines.
+Keep the exact same composition, camera angle, perspective, objects and time of day/lighting (day, night, rain, fog).
+No characters, no text, no watermark. Output 16:9.

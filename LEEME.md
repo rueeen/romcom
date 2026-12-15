@@ -63,7 +63,8 @@ Los packs de `assets_crudos/personajes/` solo sirven de referencia para la postu
 }
 ```
 
-3. Ejecuta `python personaje.py poses --listar-refs` para comprobar qué archivos se usan. La primera imagen es el atuendo casual o, si falta, la base. La segunda guía únicamente la postura y el encuadre. Si falta una referencia configurada, se omite esa pose. Prueba dos imágenes y revisa `salida/F_01/poses/` antes de enviar las demás.
+3. Ejecuta `python personaje.py poses --listar-refs` para comprobar qué archivos se usan. Con `ref`, Gemini edita la primera imagen (la postura) y reemplaza a la persona por el personaje de la segunda imagen (atuendo casual o base).
+   Así se evita que los brazos de la postura original se dupliquen al aplicar la nueva. Si falta una referencia configurada, se omite esa pose. Prueba dos imágenes y revisa `salida/F_01/poses/` antes de enviar las demás.
 
 ```bash
 python personaje.py poses --chars F_01 --limit 2

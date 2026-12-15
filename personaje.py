@@ -473,6 +473,17 @@ def etapa_eventos(args):
     ejecutar("eventos", tareas, args)
 
 
+POSE_SWAP = """Edit the FIRST image: replace the person with the character from the SECOND image.
+Keep from the FIRST image ONLY the exact pose: arm and hand positions, head tilt, shoulder and body angle, weight distribution and framing.
+Take EVERYTHING else from the SECOND image: face, hair, eyes, piercings and accessories, outfit, body proportions, colors and art style. Nothing from the person in the FIRST image (face, hair, clothes, body type, style) may remain.
+{identidad}
+{personalidad}
+Pose and expression: {desc}.
+Anatomy: exactly two arms and two hands; each hand appears only once. No hands in pockets unless the FIRST image shows hands in pockets.
+Background: perfectly flat solid #00FF00 green, no shadows or gradient. No text, no watermark."""
+
+# Conservamos el prompt anterior por si hay que revertir el cambio. Al editar
+# el personaje primero, Gemini a veces sumaba los brazos de ambas posturas.
 POSE_REFERENCE = """The SECOND image is a POSE REFERENCE ONLY. Copy from it: body pose, arm and hand positions, head tilt, shoulder angle, weight distribution and camera angle/framing.
 Do NOT copy anything else from the second image: not the face, hair, eye color, outfit, body type, proportions, colors or art style.
 The character must remain 100% the one in the FIRST image, drawn in the FIRST image's art style."""
@@ -517,29 +528,31 @@ def etapa_poses(args):
         poses = cpj.get("poses") or {}
         if not poses:
             print(f"  aviso: {pid} no tiene 'poses' en personajes.json")
-        ref = referencia_atuendo(pid, "casual")
-        ref = ref if ref.exists() else b
+        casual = referencia_atuendo(pid, "casual")
+        personaje = casual if casual.is_file() else b
         for nombre, pose in poses.items():
             if args.pose and nombre not in args.pose:
                 continue
-            images = [ref]
-            desc = pose
-            if isinstance(pose, dict):
-                desc = pose.get("desc", "")
-                if "ref" in pose:
-                    path = (RAIZ / (pose["ref"] or "")).resolve()
-                    if not path.is_relative_to(RAIZ) or not path.is_file() or path.suffix.lower() not in EXT:
-                        print(f"  aviso: {pid}/{nombre} omitida, referencia inválida o ausente: {path}")
-                        continue
-                    images.append(path)
-            prompt = (
-                f"Redraw the attached character in a NEW pose with attitude. {IDENTIDAD} Keep the same outfit. "
-                f"{personalidad_txt(cpj)}\nPose and expression: {desc}.\n"
-                "The pose must be expressive and clearly different from a stiff standing pose, while staying "
-                f"readable as a waist-up visual-novel sprite (hands and props may enter the frame).\n{SPRITE}\n{ESTILO}"
-            )
-            if len(images) == 2:
-                prompt += "\n" + POSE_REFERENCE
+            desc = pose.get("desc", "") if isinstance(pose, dict) else pose
+            if isinstance(pose, dict) and "ref" in pose:
+                path = (RAIZ / (pose["ref"] or "")).resolve()
+                if not path.is_relative_to(RAIZ) or not path.is_file() or path.suffix.lower() not in EXT:
+                    print(f"  aviso: {pid}/{nombre} omitida, referencia inválida o ausente: {path}")
+                    continue
+                images = [path, personaje]
+                prompt = POSE_SWAP.format(
+                    desc=desc, personalidad=personalidad_txt(cpj), identidad=IDENTIDAD
+                )
+                sprite = SPRITE.replace("same pose, same size and position in the canvas as the reference, ", "")
+                prompt += f"\n{sprite}\n{ESTILO}"
+            else:
+                images = [personaje]
+                prompt = (
+                    f"Redraw the attached character in a NEW pose with attitude. {IDENTIDAD} Keep the same outfit. "
+                    f"{personalidad_txt(cpj)}\nPose and expression: {desc}.\n"
+                    "The pose must be expressive and clearly different from a stiff standing pose, while staying "
+                    f"readable as a waist-up visual-novel sprite (hands and props may enter the frame).\n{SPRITE}\n{ESTILO}"
+                )
             destino = carpeta(pid, "poses") / f"{pid}_pose_{nombre}.png"
             if args.dry_run and len(images) == 2 and destino.exists() and not args.rehacer:
                 print(f"  {pid} pose/{nombre} ya existe, se omite (usa --rehacer para regenerar)")

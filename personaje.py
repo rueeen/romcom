@@ -36,6 +36,7 @@ from datetime import datetime
 from pathlib import Path
 
 import requests
+import gemini_batch as batch
 
 RAIZ = Path(__file__).resolve().parent
 BASES = RAIZ / "bases"
@@ -123,10 +124,11 @@ def config():
     return {}
 
 
-def registrar(etapa, pid, detalle, archivo, estado, msg=""):
+def registrar(etapa, pid, detalle, archivo, estado, msg="", *, log=None):
+    log = log or LOG
     with _lock:
-        nuevo = not LOG.exists()
-        with LOG.open("a", newline="", encoding="utf-8") as f:
+        nuevo = not log.exists()
+        with log.open("a", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
             if nuevo:
                 w.writerow(["fecha", "etapa", "personaje", "detalle", "archivo", "estado", "mensaje"])
@@ -207,12 +209,20 @@ def carpeta(pid, sub):
 
 
 # ------------------------------------------------------------------ ejecución
-def ejecutar(etapa, tareas, args):
+def pendientes(tareas, args):
     """tareas: (pid, detalle, destino, prompt, [imagenes], aspecto, modelo)"""
     if not args.rehacer:
         tareas = [t for t in tareas if not t[2].exists()]
-    if args.limit:
-        tareas = tareas[: args.limit]
+    return tareas if args.batch or not args.limit else tareas[:args.limit]
+
+
+def ejecutar(etapa, tareas, args):
+    tareas = pendientes(tareas, args)
+    if args.batch:
+        for pid, detalle, dest, prompt, refs, aspecto, modelo in tareas:
+            args.lote.append(batch.task(dest, prompt, refs, aspecto, modelo,
+                                         etapa=etapa, pid=pid, detalle=detalle))
+        return
     print(f"\n== {etapa.upper()} == pendientes: {len(tareas)} | costo estimado: ~US${len(tareas) * COSTO_IMAGEN:.2f}")
     if not tareas:
         return
@@ -358,7 +368,9 @@ def etapa_combinar(args):
         lista = cpj.get("combinar") or list(atuendos_de(cpj))
         for ropa in filtrar(lista, args.ropa):
             atuendo = carpeta(pid, "atuendos") / f"{pid}_{ropa}.png"
-            if not atuendo.exists() and not args.dry_run:
+            if not atuendo.exists() and (args.batch or not args.dry_run):
+                if args.batch:
+                    print("Falta", atuendo)
                 continue
             # el neutral de cada atuendo es la imagen del atuendo
             neutral = carpeta(pid, "sprites") / f"{pid}_{ropa}_neutral.png"
@@ -367,7 +379,9 @@ def etapa_combinar(args):
                 shutil.copy(atuendo, neutral)
             for e in filtrar(exprs, args.expr):
                 expr_img = carpeta(pid, "expresiones") / f"{pid}_{e}.png"
-                if not expr_img.exists() and not args.dry_run:
+                if not expr_img.exists() and (args.batch or not args.dry_run):
+                    if args.batch:
+                        print("Falta", expr_img)
                     continue
                 prompt = (
                     "You get two images of the same character. IMAGE 1 is the outfit sprite: keep its clothes, "
@@ -404,11 +418,23 @@ def tarea_cg(pid, b, cfg, nombre, escena, titulo):
     return (pid, f"cg/{nombre}", carpeta(pid, "cg") / f"{pid}_{nombre}.png", prompt, refs, "16:9", modelo_cg())
 
 
+def faltan_cg(pid, final=False):
+    refs = [carpeta(pid, "expresiones") / f"{pid}_amor.png"]
+    if final:
+        refs.append(carpeta(pid, "atuendos") / f"{pid}_cita.png")
+    missing = [ref for ref in refs if not ref.exists()]
+    for ref in missing:
+        print("Falta", ref)
+    return bool(missing)
+
+
 def etapa_final(args):
     cfg = config()
     tareas = []
     for b in bases(args.chars):
         pid = b.stem
+        if args.batch and faltan_cg(pid, final=True):
+            continue
         escena = cfg.get(pid, {}).get("escena_final") or ESCENA_FINAL
         tareas.append(tarea_cg(pid, b, cfg, "final", escena, "the ending"))
     ejecutar("final", tareas, args)
@@ -419,6 +445,8 @@ def etapa_eventos(args):
     tareas = []
     for b in bases(args.chars):
         pid = b.stem
+        if args.batch and faltan_cg(pid):
+            continue
         for nombre, escena in (cfg.get(pid, {}).get("cgs") or {}).items():
             tareas.append(tarea_cg(pid, b, cfg, nombre, escena, "a special chemistry event"))
     ejecutar("eventos", tareas, args)
@@ -434,6 +462,9 @@ def etapa_poses(args):
         if not poses:
             print(f"  aviso: {pid} no tiene 'poses' en personajes.json")
         ref = carpeta(pid, "atuendos") / f"{pid}_casual.png"
+        if args.batch and not ref.exists():
+            print("Falta", ref)
+            continue
         ref = ref if ref.exists() else b
         for nombre, desc in poses.items():
             if args.pose and nombre not in args.pose:
@@ -500,13 +531,41 @@ def main():
     p.add_argument("--dry-run", action="store_true", help="Muestra el plan y el costo sin llamar a la API")
     p.add_argument("--rehacer", action="store_true", help="Regenera aunque el archivo ya exista")
     p.add_argument("--si", action="store_true", help="No pedir confirmación")
+    batch.flags(p)
     args = p.parse_args()
+    batch.validate(p, args)
+    if args.batch and args.limit is not None and args.limit < 1:
+        p.error("--limit debe ser positivo")
+    if args.batch and args.etapa in ("revisar", "zip"):
+        p.error("--batch solo admite etapas de generación")
 
     cargar_env()
     if not bases(args.chars):
         sys.exit("No hay imágenes en bases/ (o ninguna coincide con --chars). Pon ahí <ID>.png")
 
     pasos = ["expresiones", "atuendos", "combinar", "poses", "eventos", "final", "revisar", "zip"] if args.etapa == "todo" else [args.etapa]
+    if args.batch:
+        fases = [pasos[:2], pasos[2:6]] if args.etapa == "todo" else [pasos]
+        for i, fase in enumerate(fases):
+            args.lote = []
+            for paso in fase:
+                ETAPAS[paso](args)
+            etapa = args.etapa if len(fases) == 1 else f"todo-{i+1}"
+            jobs = batch.submit("personaje", etapa, args.lote, args)
+            if i == 0 and len(fases) > 1:
+                busy = batch.active_keys()
+                if any(t["destino"] in busy for t in args.lote) or (args.dry_run and args.lote):
+                    print("Recoge la fase 1 con python batch.py recoger y repite todo --batch sin --rehacer para la fase 2.")
+                    return
+                if args.limit is not None:
+                    args.limit -= sum(len(job["tareas"]) for job in jobs)
+                    if not args.limit:
+                        print("Límite alcanzado. Repite el comando para continuar.")
+                        return
+                if any(job.get("fallidas") for job in jobs):
+                    print("Reintenta las solicitudes fallidas antes de continuar la fase 2.")
+                    return
+        return
     for paso in pasos:
         ETAPAS[paso](args)
 

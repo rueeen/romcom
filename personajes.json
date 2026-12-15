@@ -1,0 +1,367 @@
+{
+  "_ayuda": "Opcional. 'nombre' y 'arquetipo' van al prompt; 'estilo' adapta los atuendos; 'atuendos' reemplaza la descripción de un atuendo; 'quitar' elimina rasgos de la base en ciertos atuendos; 'poses' son sprites con actitud; 'cgs' son ilustraciones de eventos de química; 'escena_final' es la del final.",
+  "F_01": {
+    "nombre": "Akane Kurosawa",
+    "arquetipo": "Segura, ruidosa, provocadora; nunca pide ayuda y le habla a todos como si les estuviera haciendo un favor. Inside: Le aterra que la gente que quiere se vaya. Por eso se va ella primero.",
+    "estilo": "PUNK ROCK VOCALIST: studded black leather jacket with pins, ripped graphic crop tee (no text), slightly worn blue jeans with studded belt and wallet chain, choker, many ear piercings",
+    "atuendos": {
+      "playa": "a black two-piece swimsuit with red trim and a small star charm, an oversized black band-style tank top tied at the waist, sunglasses on her head; relaxed casual non-sexual pose",
+      "yukata": "a dark red and black yukata with a bold flame and star pattern, a black obi tied a little loosely, a red hair clip, her ear piercings visible"
+    },
+    "poses": {
+      "microfono": "gripping a vintage microphone with both hands close to her lips, eyes half-closed, fierce focus",
+      "pulgar": "pointing at herself with her thumb, cocky lopsided grin, weight on one hip",
+      "celosa": "arms crossed tight, looking away sideways with a hurt pout and a faint blush"
+    },
+    "cgs": {
+      "q80": "at a summer Tanabata festival stage at night: she sings with all her heart in a red and black yukata, paper star wishes hanging from bamboo above her, and in the middle of the song she points straight at the protagonist in the crowd with a tearful grin, lanterns and stage lights"
+    },
+    "escena_final": "on a university rooftop at night after her graduation concert: she leaps into a tight hug with her arms around the protagonist's neck, laughing and crying at the same time, cheek pressed to his, her guitar case on the floor, city lights bokeh",
+    "atuendos_extra": {
+      "escenario": "punk stage outfit: torn black mesh top under a short studded leather vest, safety-pin details, black ripped jeans, fingerless gloves, chunky boots, smudged eyeliner"
+    },
+    "expresiones_extra": {
+      "grito": "shouting with passion as if singing on stage, eyes squeezed, mouth wide open",
+      "vulnerable": "a fragile, wet-eyed half smile, brows trembling, trying not to cry"
+    },
+    "combinar": [
+      "casual",
+      "cita",
+      "yukata",
+      "escenario"
+    ],
+    "protagonista": "The protagonist (the player) is a young man who appears only partially: seen from behind, or only his arms, hands and shoulder; his face is NEVER visible."
+  },
+  "F_02": {
+    "nombre": "Isidora Larraín",
+    "arquetipo": "La perfecta bajo presión. Sabe defender a todos menos a sí misma.",
+    "estilo": "PREPPY CLASSIC: cream cable-knit sweater over white collared blouse, pearl earrings, beige pleated midi skirt, thin gold necklace",
+    "poses": {
+      "carpeta": "hugging a document folder against her chest, polite composed smile",
+      "discurso": "one hand on her chest, the other raised as if giving a speech, determined look",
+      "cansada": "tired gentle smile, tucking her hair behind her ear, shoulders relaxed for once"
+    },
+    "cgs": {
+      "q80": "in a small courtroom: she has just won her first human-rights case, still in her formal suit she turns from the bench and spots the protagonist in the audience, eyes shining with relieved tears and a proud smile, warm window light"
+    },
+    "escena_final": "caught in sudden rain at night outside the faculty: she shares an umbrella with the protagonist, drops her folder and rests her forehead on their shoulder, papers scattered on the wet ground, streetlight reflections"
+  },
+  "F_03": {
+    "nombre": "Aurora Pizarro",
+    "arquetipo": "Intelectual competitiva. Compite contra todos porque cree que no merece estar ahí.",
+    "estilo": "DARK ACADEMIA: brown tweed blazer, dark turtleneck, plaid trousers, round wire glasses, leather satchel strap across the chest",
+    "poses": {
+      "lentes": "pushing her glasses up with one finger, sharp knowing smile",
+      "lapiz": "pointing a pencil at the viewer as if correcting them, one eyebrow raised",
+      "libro": "holding an open old book close to her face, peeking over it shyly"
+    },
+    "cgs": {
+      "q80": "in a dim historical archive at night surrounded by old documents: she holds up a yellowed letter in triumph and impulsively hugs the protagonist, glasses slipping, flashlight beam and dust in the air"
+    },
+    "escena_final": "late night in an old library among towers of books: she has fallen asleep on the protagonist's shoulder, glasses askew, holding their sleeve, a desk lamp casting warm light, dust in the air"
+  },
+  "F_04": {
+    "nombre": "Kotone Mizuhara",
+    "arquetipo": "Inexpresiva, habla en voz baja y monótona, contesta con monosílabos y se esconde tras los audífonos. Inside: Cree que es la versión fallada de sus hermanas. En su cabeza tiene un mundo enorme de leyendas que se muere por compartir.",
+    "estilo": "SOFT PASTEL HARAJUKU, quiet girl: oversized pastel lilac hoodie with fox pins, fox-ear headphones, pleated pastel skirt, colorful hair clips",
+    "poses": {
+      "audifonos": "pulling her fox-ear headphones down around her neck, peeking at the viewer with a tiny curious look",
+      "cuaderno": "hugging a sketchbook to her chest, eyes looking down, shy blush",
+      "zorro": "making a fox hand shadow sign near her face, deadpan expression with a faint hidden smile"
+    },
+    "cgs": {
+      "q80": "at a manga fair booth: she holds up her prize-winning comic whose cover shows a fox spirit beside a boy resembling the protagonist, peeking over the comic at him with teary sparkling eyes and a shy proud smile, crowd and colorful posters around"
+    },
+    "escena_final": "at night among a long tunnel of glowing red torii gates at an Inari shrine with lanterns: she has taken off her fox-ear headphones and hugs the protagonist from the front, face hidden in his chest, a fox mask hanging at her side, fireflies and warm lantern light",
+    "atuendos": {
+      "playa": "a pastel lilac one-piece swimsuit with a small fox print, an oversized white hoodie half-zipped over it, her fox-ear headphones around her neck; shy relaxed non-sexual pose",
+      "yukata": "a light blue yukata with white fox and fern patterns, a pale pink obi, a fox mask tilted on the side of her head"
+    },
+    "atuendos_extra": {
+      "santuario": "a shrine volunteer outfit: white kimono top and red hakama, with her fox-ear headphones around her neck"
+    },
+    "expresiones_extra": {
+      "inexpresiva": "completely deadpan, flat mouth, half-lidded eyes, unreadable",
+      "orgullo": "small proud smile she tries to hide, cheeks puffed slightly, eyes sparkling"
+    },
+    "combinar": [
+      "casual",
+      "cita",
+      "yukata",
+      "santuario"
+    ],
+    "protagonista": "The protagonist (the player) is a young man who appears only partially: seen from behind, or only his arms, hands and shoulder; his face is NEVER visible."
+  },
+  "F_05": {
+    "nombre": "Camila \"Kami\" Rojas",
+    "arquetipo": "Rival competitiva. Es la más ruidosa del arcade y la más callada en línea.",
+    "estilo": "GAMER E-SPORTS: black and neon-green team jacket (no logos), headphones around the neck, graphic tee, fingerless gloves",
+    "poses": {
+      "reto": "pointing at the viewer with a challenging grin, leaning forward",
+      "mando": "holding a game controller, focused tongue-out concentration",
+      "audifonos": "headphones on, eyes half-closed, nodding to music, relaxed"
+    },
+    "cgs": {
+      "q80": "in an e-sports booth, wearing a headset, she has just qualified: she spins her gaming chair to face the protagonist behind her and holds up her name tag with her real name, blue and purple screen glow, determined happy tears"
+    },
+    "escena_final": "on stage right after winning an e-sports final: confetti falling, she throws herself into the protagonist's arms holding a trophy, screens glowing blue behind them, crowd silhouettes"
+  },
+  "F_06": {
+    "nombre": "Florencia \"Flo\" Muñoz",
+    "arquetipo": "Tímida que florece. Es la más callada, pero sus plantas son las que más crecen.",
+    "estilo": "COTTAGECORE: sage-green floral dress with puff sleeves, cream knitted cardigan, small dried flowers in the braid",
+    "poses": {
+      "regadera": "holding a small watering can with both hands, shy small smile",
+      "flor": "offering a single flower toward the viewer with both hands, blushing, eyes down",
+      "escondida": "half hiding behind her hair and raised hands, peeking"
+    },
+    "cgs": {
+      "q80": "rare rain falling over a desert-city campus garden: she spins laughing with her arms open between the plants, soaked, and reaches out to pull the protagonist into the rain, glittering raindrops and grey-gold light"
+    },
+    "escena_final": "in a sunlit greenhouse full of blooming flowers: she hugs the protagonist from the front, hiding her blushing face in their chest, a flower crown she made slipping off her head, soft golden light through the glass"
+  },
+  "F_07": {
+    "nombre": "Shizuku Amane",
+    "arquetipo": "Callada, literal, sin expresión. Responde preguntas con otras preguntas y se queda mirando cosas durante minutos. Inside: Nunca le preguntaron qué quería, así que no sabe si quiere algo. Cuando siente algo, no tiene palabras para nombrarlo.",
+    "estilo": "QUIET PAINTER: oversized paint-stained linen shirt, loose overalls, pencil behind the ear, two long braids, minimal beaded bracelet",
+    "quitar": {
+      "rasgos": "the paint smudges and paint stains on the face and hands, and the pencil behind the ear",
+      "en": [
+        "cita",
+        "playa",
+        "pijama",
+        "verano",
+        "invierno",
+        "yukata",
+        "modelo"
+      ]
+    },
+    "poses": {
+      "marco": "making a painter's frame with her fingers around the viewer, one eye closed, emotionless study",
+      "pincel": "holding a paintbrush still in mid-air, staring blankly past the viewer",
+      "sonrisa": "the very first faint smile, surprised by herself, fingertips touching her lips"
+    },
+    "cgs": {
+      "q80": "at a student art exhibition: in front of a large painting of a boy on a beach at dawn, she turns toward the protagonist and smiles for the very first time, a small surprised fragile smile, other visitors blurred, soft gallery light"
+    },
+    "escena_final": "in a messy painting studio at sunset full of canvases: she laughs out loud for the first time and paints a stripe on the protagonist's cheek with her fingertip, then hugs him, their paint-covered hands interlocked, golden light through dusty windows",
+    "atuendos": {
+      "playa": "a simple white one-piece swimsuit with a long sheer white cover-up shirt, hair in two braids, carrying a small sketchbook; calm non-sexual pose",
+      "yukata": "a pale grey-green yukata with a watercolor hydrangea pattern, a white obi, hair braided with a small paintbrush hairpin"
+    },
+    "atuendos_extra": {
+      "modelo": "a plain white long dress like a portrait model, barefoot, hair loose, a single ribbon"
+    },
+    "expresiones_extra": {
+      "vacia": "completely blank expression, distant unfocused eyes, perfectly still",
+      "primera_sonrisa": "a tiny fragile first smile, eyes slightly widened as if surprised by her own feeling"
+    },
+    "combinar": [
+      "casual",
+      "cita",
+      "yukata",
+      "modelo"
+    ],
+    "protagonista": "The protagonist (the player) is a young man who appears only partially: seen from behind, or only his arms, hands and shoulder; his face is NEVER visible."
+  },
+  "F_08": {
+    "nombre": "Sayo Kurokawa",
+    "arquetipo": "Fría, sarcástica, inexpresiva; contesta con ironía y mira a todos como si fueran ruido. Inside: Siente todo muy fuerte. Teme que, si se abre, se convierta en su padre.",
+    "estilo": "GOTHIC: black lace high-collar blouse, black corset vest, layered chokers, silver moon and rose jewelry, dark plum lipstick, long black hooded cardigan",
+    "poses": {
+      "libro": "closed book pressed against her lips, looking over it with half-lidded unimpressed eyes",
+      "capucha": "black cardigan hood pulled up, arms crossed, deadpan stare from the shadow of the hood",
+      "meditacion": "eyes closed, hands together in a calm meditation mudra in front of her chest, serene"
+    },
+    "cgs": {
+      "q80": "at a small book fair stage inside a dim tent with string lights: she reads aloud from her own handwritten story, her voice steady but her hands trembling, and she looks up straight at the protagonist in the audience with a small brave smile"
+    },
+    "escena_final": "in her small dark apartment at night lit by a single lamp and moonlight, a shelf full of cute pastel magical-girl plush dolls revealed behind a curtain: blushing, she hugs the protagonist from behind, face hidden against his back, holding a plush in one hand",
+    "atuendos": {
+      "playa": "a black one-piece swimsuit with a high neck and a lace cutout pattern, a long black sheer kimono cardigan over it, a wide black sun hat; unimpressed relaxed non-sexual pose",
+      "yukata": "a black yukata with silver moon phases and white spider-lily flowers, a deep purple obi, a silver hairpin shaped like a crescent moon"
+    },
+    "atuendos_extra": {
+      "templo": "a black and white shrine meditation outfit: simple black kimono top, dark grey hakama, prayer beads on her wrist, hair tied back"
+    },
+    "expresiones_extra": {
+      "sarcasmo": "one eyebrow raised, flat unimpressed mouth, deeply sarcastic look",
+      "descontrol": "eyes wide with barely contained anger and fear, trembling, hair slightly lifted as if by wind"
+    },
+    "combinar": [
+      "casual",
+      "cita",
+      "yukata",
+      "templo"
+    ],
+    "protagonista": "The protagonist (the player) is a young man who appears only partially: seen from behind, or only his arms, hands and shoulder; his face is NEVER visible."
+  },
+  "F_09": {
+    "nombre": "Daniela \"Dani\" Cárcamo",
+    "arquetipo": "Dura con actitud. La más dura de la crew, la que más cuida a los chicos nuevos.",
+    "estilo": "HIP HOP B-GIRL: oversized varsity-style jacket (no letters), sports top under it, baggy cargo pants, bucket hat, chunky gold chain, hoop earrings",
+    "poses": {
+      "freeze": "dance freeze pose, arms crossed high, cap tilted, cool expression",
+      "pistolas": "finger guns at the viewer, wide grin",
+      "cuclillas": "crouching low, forearms on knees, looking up with a smirk"
+    },
+    "cgs": {
+      "q80": "in a city plaza at dusk: kids from her dance class celebrate their first battle win around her, and she, knee brace on, pulls the protagonist into a group hug with tears and a huge laugh, graffiti and warm street lights"
+    },
+    "escena_final": "in the middle of a street dance battle circle: she grabs the protagonist's hands and spins them, then jumps into their arms as the crowd cheers, spray-paint graffiti wall, night street lights"
+  },
+  "F_10": {
+    "nombre": "Josefa \"Jose\" Andrade",
+    "arquetipo": "Hermana mayor que cuida a todos. Sabe leer a todos menos sus propios sentimientos.",
+    "estilo": "VINTAGE 70s: mustard turtleneck, brown corduroy jacket, high-waisted flared jeans, round tinted sunglasses on the head, retro patterned scarf",
+    "poses": {
+      "te": "holding a cup of tea with both hands, warm knowing smile",
+      "guino": "wink, hand on hip, playful",
+      "escucha": "chin resting on her hand, listening attentively, soft eyes"
+    },
+    "cgs": {
+      "q80": "on a hilltop lookout over the city at night: with a tiny birthday cupcake and one candle between them, she dances with the protagonist without music, laughing with wet eyes, city lights below"
+    },
+    "escena_final": "in a cozy vinyl record shop after closing: they slow dance to a turntable, she rests her head on the protagonist's chest with eyes closed, warm lamp light and record covers on the walls"
+  },
+  "M_01": {
+    "nombre": "Benjamín \"Benja\" Tapia",
+    "arquetipo": "Leal y rígido. Fuerte como roca, se quiebra con una palabra amable.",
+    "estilo": "OUTDOOR HIKER: navy fleece jacket, utility vest, beanie, backpack straps, cargo pants",
+    "poses": {
+      "horizonte": "pointing toward the horizon, determined proud look",
+      "mochila": "backpack over one shoulder, rare warm smile",
+      "mapa": "holding an open map, frowning in concentration"
+    },
+    "cgs": {
+      "q80": "at high-altitude hot springs at dusk with snowy volcano peaks behind: wrapped in a towel over his shoulders, steam rising, he bursts out laughing at something the protagonist said, splashing water, pink and violet sky"
+    },
+    "escena_final": "on a mountain summit at sunrise above the clouds: he pulls the protagonist up the last rock by the hand, then wraps them both in the same blanket in a quiet hug, breath visible in the cold air, pink and gold sky"
+  },
+  "M_02": {
+    "nombre": "Tomás Leiva",
+    "arquetipo": "Relajado que esconde inseguridad. Dice que nada le importa, pero se queda hasta las 4 am haciendo maquetas.",
+    "estilo": "SKATER: oversized flannel shirt open over white tee, baggy jeans, backwards cap, small bandage on the cheek",
+    "poses": {
+      "tabla": "skateboard tucked under one arm, easy grin",
+      "nuca": "scratching the back of his neck, embarrassed laugh",
+      "sentado": "sitting on his skateboard, elbows on knees, looking up"
+    },
+    "cgs": {
+      "q80": "in a city council hall with his skatepark model on a table: in the middle of his presentation he kickflips his skateboard and lands it, officials shocked, and he grins at the protagonist in the front row, afternoon light"
+    },
+    "escena_final": "on a rooftop at sunset with architecture blueprints scattered around: he teaches the protagonist to ride a skateboard and catches them by the waist as they nearly fall, both laughing face to face, city skyline glowing orange"
+  },
+  "M_03": {
+    "nombre": "Matías \"Mati\" Contreras",
+    "arquetipo": "Impulsivo de buen corazón. Grita en la cancha y llora viendo películas animadas.",
+    "estilo": "ATHLETE: sports jersey (no numbers or logos), track jacket tied at the waist, wristband, sports tape on fingers",
+    "poses": {
+      "puno": "fist raised in victory, huge grin",
+      "balon": "soccer ball under one arm, towel around the neck",
+      "frustrado": "hands on his head, frustrated grimace"
+    },
+    "cgs": {
+      "q80": "in a bright rehabilitation center: a small kid takes his first steps on parallel bars, and he lifts the protagonist off the ground in a happy spinning hug, sunlight and colorful equipment"
+    },
+    "escena_final": "on an empty football pitch in the rain after losing the final: the protagonist hugs him, his forehead rests on their shoulder, his fists clenched in their jacket, stadium lights blurred by the rain"
+  },
+  "M_04": {
+    "nombre": "Gael Ortiz",
+    "arquetipo": "Misterioso observador. Vive mirando a otros para no mirarse.",
+    "estilo": "INDIE EMO: striped long-sleeve under a faded black tee, worn denim jacket, studded belt, vintage camera hanging from the neck",
+    "poses": {
+      "camara": "holding a vintage camera up to his eye, the other eye visible and smiling",
+      "bolsillos": "hands in pockets, looking away into the distance",
+      "polaroid": "holding out an instant photo between two fingers, small smile"
+    },
+    "cgs": {
+      "q80": "on a night beach under a starry sky: he sits on the sand, looking straight into the camera for once with a shy small smile, as seen through the viewfinder of the vintage camera the protagonist is holding; protagonist's hands holding the camera visible in the foreground"
+    },
+    "escena_final": "in a darkroom lit by red safelight, photos of the protagonist hanging on lines: he hugs the protagonist from behind while they look at the developing pictures, his chin on their shoulder, deep red and black tones"
+  },
+  "M_05": {
+    "nombre": "Sebastián Echeverría",
+    "arquetipo": "Orgulloso ambicioso. Vende confianza que no tiene.",
+    "estilo": "SMART CASUAL ENTREPRENEUR: navy blazer over white crew-neck tee, slim chinos, minimalist watch",
+    "poses": {
+      "reloj": "adjusting his watch, confident half-smile",
+      "brazos": "arms crossed, smug assured smile",
+      "telefono": "phone at his ear, holding up one finger as if saying wait, playful"
+    },
+    "cgs": {
+      "q80": "in a small coworking space late at night with sticky notes on the wall: he hands the protagonist a business card that reads co-founder (no readable text, only a card), loosened tie, genuinely moved smile, warm desk lamps"
+    },
+    "escena_final": "on a balcony overlooking the night city during his startup launch party: he escapes the crowd and holds the protagonist close in a quiet hug, loosened tie, party lights inside, city lights outside"
+  },
+  "M_06": {
+    "nombre": "Ignacio \"Nacho\" Vera",
+    "arquetipo": "Gentil que se subestima. Cuida a todos con firmeza y se pide perdón a sí mismo por existir.",
+    "estilo": "SOFT BOY PASTEL: baby-blue knit sweater over white collared shirt, small silver earring, light-wash jeans, tote bag strap",
+    "poses": {
+      "curita": "offering a bandage toward the viewer, worried gentle smile",
+      "tapa": "covering his smile with the back of his hand, blushing",
+      "libro": "hugging a book to his chest, looking down shyly"
+    },
+    "cgs": {
+      "q80": "in a hospital corridor at night: an elderly patient holds his hands in gratitude while he, in scrubs, turns to the protagonist with overwhelmed teary eyes and a trembling smile, soft fluorescent light"
+    },
+    "escena_final": "on a rainy night at a bus stop: he wraps his cardigan around the protagonist's shoulders and hugs them gently, rain streaks and warm street lamp light"
+  },
+  "M_07": {
+    "nombre": "Lucas \"Lux\" Herrera",
+    "arquetipo": "Frío perfeccionista. El más formal de día, el más salvaje de noche.",
+    "estilo": "METALHEAD: black tee with abstract graphic (no text), black denim vest with patches, studded leather wristbands, silver rings",
+    "poses": {
+      "cuernos": "metal horns hand sign, intense stare, slight smirk",
+      "guitarra": "electric guitar on his back, arms crossed",
+      "serio": "one hand on his chin, cold analytical stare"
+    },
+    "cgs": {
+      "q80": "on a festival stage under red and white lights: he plays guitar without his mask for the first time, sweat and fierce joy on his face, looking at a spot in the crowd where the protagonist raises their hand; smoke and spotlight beams"
+    },
+    "escena_final": "backstage after a loud metal concert: exhausted, he removes his studded wristbands and leans his head on the protagonist's shoulder in a silent hug, dim amber backstage light, guitar cases around"
+  },
+  "M_08": {
+    "nombre": "Vicente \"Vix\" Paredes",
+    "arquetipo": "Introvertido sarcástico. Entra a cualquier sistema, pero no a una conversación.",
+    "estilo": "TECHWEAR HACKER: black technical jacket with straps and buckles, dark hoodie underneath, face mask pulled down to the chin, smartwatch",
+    "poses": {
+      "capucha": "hood up, phone in hand, glancing at the viewer from under the hood",
+      "shh": "finger on his lips in a shh gesture, mask pulled down, sly smile",
+      "teclado": "holding a laptop open, smug grin"
+    },
+    "cgs": {
+      "q80": "at a national hacking competition hall: he stands up from his laptop with his hood falling back, pointing at the scoreboard, and turns to the protagonist with the first loud laugh of his life, blue screen glow and team members cheering"
+    },
+    "escena_final": "late at night in a computer lab during a hacking competition: they win, and he awkwardly hugs the protagonist in front of glowing screens full of code, mask down, genuinely smiling for the first time, blue monitor light"
+  },
+  "M_09": {
+    "nombre": "Julián Mendoza",
+    "arquetipo": "Teatral encantador. Actúa todo el tiempo para que nadie vea al que está detrás.",
+    "estilo": "AVANT-GARDE ANDROGYNOUS: asymmetric cream long coat, sheer black blouse with a big bow, statement earrings, subtle eyeliner",
+    "poses": {
+      "reverencia": "theatrical bow, one arm across his chest, playful smile",
+      "invita": "hand extended toward the viewer as if inviting to dance",
+      "rosa": "holding a single rose near his face, dramatic look"
+    },
+    "cgs": {
+      "q80": "during a dress rehearsal in a theater, stage lights on him: he has forgotten his line and, instead, reaches his hand out toward the protagonist in the empty audience with a vulnerable honest smile, velvet seats and dust in the light beams"
+    },
+    "escena_final": "on an empty stage after his premiere, under a single spotlight: he dances with the protagonist and pulls them into an embrace, rose petals on the floor, dark theater seats behind"
+  },
+  "M_10": {
+    "nombre": "Joon-ho \"Joon\" Park",
+    "arquetipo": "Coqueto cansado de su imagen. Coquetea con todos para que nadie se acerque de verdad.",
+    "estilo": "K-POP IDOL STREET: oversized lavender bomber jacket, white tee, silver chain necklaces, rings, small hair pin",
+    "poses": {
+      "corazon": "finger heart toward the viewer, wink, bright smile",
+      "pelo": "running a hand through his hair, charming smile",
+      "baile": "mid dance move, dynamic pose, focused expression"
+    },
+    "cgs": {
+      "q80": "on a beach at night filming a dance video with a phone on a tripod: mid-choreography he breaks into genuine laughter and grabs the protagonist's hand to pull them into the dance, moonlit waves and soft phone light"
+    },
+    "escena_final": "in an empty dance studio at night, mirrors around: exhausted after practice, without makeup, he collapses into a hug with the protagonist on the floor, both laughing, city lights through the window"
+  }
+}

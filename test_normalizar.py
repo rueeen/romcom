@@ -253,13 +253,26 @@ class Pipeline(unittest.TestCase):
             parts = self.http.call_args_list[0].kwargs["json"]["contents"][0]["parts"]
             self.assertEqual(
                 [base64.b64decode(p["inline_data"]["data"]) for p in parts[:-1]],
-                [base.read_bytes(), ref.read_bytes()],
+                [ref.read_bytes(), base.read_bytes()],
             )
-            self.assertIn("POSE REFERENCE ONLY", parts[-1]["text"])
+            prompt = parts[-1]["text"]
+            self.assertTrue(prompt.startswith("Edit the FIRST image"))
+            self.assertIn("Pose and expression: happy.", prompt)
+            self.assertIn("exactly two arms and two hands", prompt)
+            self.assertNotIn("same pose, same size", prompt)
+            self.assertTrue(prompt.endswith(n.api.ESTILO))
+            original = self.http.call_args_list[1].kwargs["json"]["contents"][0][
+                "parts"
+            ]
+            self.assertEqual(len(original), 2)
             self.assertEqual(
-                len(self.http.call_args_list[1].kwargs["json"]["contents"][0]["parts"]),
-                2,
+                base64.b64decode(original[0]["inline_data"]["data"]), base.read_bytes()
             )
+            self.assertTrue(
+                original[1]["text"].startswith("Redraw the attached character")
+            )
+            self.assertIn(n.api.SPRITE, original[1]["text"])
+            self.assertNotIn("Edit the FIRST image", original[1]["text"])
             self.http.reset_mock()
             args.pose = ["ref"]
             poses["ref"]["ref"] = "referencias_poses/ausente.png"

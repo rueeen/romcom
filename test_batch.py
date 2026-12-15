@@ -320,7 +320,11 @@ class Batch(unittest.TestCase):
                 self.s.files[p["file_data"]["file_uri"].removeprefix(self.s.url + "/")]
                 for p in parts(row)[:-1]
             ]
-            self.assertEqual(images, [base.read_bytes(), ref.read_bytes()])
+            self.assertEqual(images, [ref.read_bytes(), base.read_bytes()])
+            self.assertTrue(parts(row)[-1]["text"].startswith("Edit the FIRST image"))
+            self.assertEqual(
+                row["request"]["generationConfig"]["imageConfig"]["aspectRatio"], "3:4"
+            )
 
     def test_pose_batch_casual_jpeg(self):
         base = self.root / "bases/F_07.png"
@@ -335,3 +339,37 @@ class Batch(unittest.TestCase):
         self.assertEqual(first["mime_type"], "image/jpeg")
         key = first["file_uri"].removeprefix(self.s.url + "/")
         self.assertEqual(self.s.files[key], casual.read_bytes())
+
+    def test_pose_swap_batch_filtrada(self):
+        base = self.root / "bases/F_01.png"
+        casual = self.root / "salida/F_01/atuendos/F_01_casual.jpeg"
+        ref = self.root / "referencias_poses/pose.png"
+        for path, color in [(base, "red"), (casual, "blue"), (ref, "green")]:
+            path.parent.mkdir(parents=True)
+            Image.new("RGB", (10, 10), color).save(path)
+        poses = {
+            "otra": "standing",
+            "relajada": {
+                "ref": "referencias_poses/pose.png",
+                "desc": "arms behind head",
+            },
+        }
+        (self.root / "personajes.json").write_text(
+            json.dumps({"F_01": {"poses": poses}})
+        )
+        dest = self.root / "salida/F_01/poses/F_01_pose_relajada.png"
+        dest.parent.mkdir()
+        dest.touch()
+        self.cli(
+            "personaje.py poses --chars F_01 --pose relajada --rehacer --batch --si"
+        )
+        (row,) = self.s.jobs[0]
+        self.assertEqual(row["key"], dest.relative_to(self.root).as_posix())
+        first, second, prompt = parts(row)
+        for part, expected in [(first, ref), (second, casual)]:
+            uri = part["file_data"]["file_uri"]
+            self.assertEqual(
+                self.s.files[uri.removeprefix(self.s.url + "/")], expected.read_bytes()
+            )
+        self.assertIn("Edit the FIRST image", prompt["text"])
+        self.assertIn("Pose and expression: arms behind head.", prompt["text"])

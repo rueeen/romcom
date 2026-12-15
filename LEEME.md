@@ -59,3 +59,34 @@ Descomprime cada pack en `assets_crudos/<pack>/` sin cambiar sus subcarpetas. Co
 Todos los comandos admiten `--dry-run` para simular sin escribir ni llamar a Gemini. Los lotes de generación estiman US$0,039 por imagen pendiente y piden confirmación salvo con `--si`. Al repetir, se omiten imágenes ya guardadas en `normalizar/salida/` salvo con `--rehacer`. Consulta `normalizar/log.csv` para ver el resultado por imagen. Las hojas de revisión se regeneran en cada revisión.
 
 Ejecuta `python -B -m unittest -v test_normalizar` para probar el flujo con imágenes temporales y una API simulada sin usar créditos.
+
+## Modo batch (mitad de precio)
+
+Conviene para lotes grandes que pueden esperar. Para probar un prompt con `--limit 2`, usa el modo normal. Como referencia, una imagen cuesta US$0,0195 en batch y US$0,039 en modo normal. El resumen estima el gasto por imágenes correctas. La tarifa efectiva depende del modelo y de la facturación de Google.
+
+Con el inventario revisado, ejecuta los siguientes comandos. Repite `estado` hasta que aparezca «listo».
+
+```bash
+python normalizar.py sprites --batch
+python batch.py estado
+python batch.py recoger
+python normalizar.py revisar
+```
+
+Para generar las dos fases de personajes y recoger sus resultados automáticamente, usa este comando.
+
+```bash
+python personaje.py todo --chars F_09 F_10 --batch --esperar
+```
+
+- Primero se generan expresiones y atuendos. Después se generan combinaciones, poses, eventos y finales con sus referencias disponibles. Cada modelo distinto necesita su propio trabajo. Para las hojas y el ZIP, ejecuta `python personaje.py revisar` y `python personaje.py zip`.
+- `python normalizar.py fondos --batch --esperar` genera primero los fondos independientes y las versiones de día. Las variantes usan el resultado de día normalizado.
+- Sin `--esperar`, recoge la primera fase y repite el comando sin `--rehacer` para enviar la segunda. Si faltan referencias, revisa los avisos y recupera las imágenes pendientes.
+- `--esperar` consulta cada 60 segundos. Cambia la frecuencia con `--intervalo 120`. Ctrl+C interrumpe la espera local y puedes recoger más tarde. El trabajo puede tardar hasta 24 h, normalmente menos. **Recoge los resultados antes de 48 h**, porque los archivos de Gemini caducan.
+- `--dry-run` calcula el costo de la fase sin subir archivos. `--si` evita la confirmación. En batch se ignoran `--workers` y `--pausa`. Se excluyen destinos pendientes, en curso o listos para recoger.
+- Usa `python batch.py estado ID` o `python batch.py recoger ID` para un solo trabajo. Sin ID, `recoger` equivale a `recoger --todos`. Repetirlo conserva las salidas y los logs. `--rehacer` permite reemplazar archivos.
+- `python batch.py reintentar ID` envía solo las solicitudes fallidas que siguen pendientes de resolver. Consulta `normalizar/log.csv` o `log_generacion.csv`. Conserva las imágenes de entrada para poder reconstruir las solicitudes.
+- `python batch.py cancelar ID` solicita la cancelación en Google. Comprueba después el estado.
+- Conserva la carpeta local `batch/` para gestionar los trabajos desde el mismo equipo. No se versiona. `python batch.py limpiar` vacía los PNG preparados y elimina del historial los trabajos descargados hace más de siete días.
+
+Para probar ambos modos sin créditos, ejecuta `python -B -m unittest -v test_normalizar test_batch`.

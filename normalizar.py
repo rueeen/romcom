@@ -1,6 +1,8 @@
 """Inventario, normalización y revisión de recursos para la novela visual."""
 
 import argparse
+import hashlib
+import gemini_batch as batch
 import io
 import json
 import os
@@ -249,6 +251,76 @@ def batches(rows, args):
             yield path, dest, face, day if day != dest else None
 
 
+def preparar_imagenes(path, face, refs, day, folder, sprite):
+    first = path
+    if sprite:
+        buf = io.BytesIO()
+        prepare(path, face).save(buf, "PNG")
+        data = buf.getvalue()
+        first = folder / (hashlib.sha256(data).hexdigest() + ".png")
+        if not first.exists():
+            batch.atomic(first, data)
+    return [first, *refs] + ([day] if day else [])
+
+
+def postprocesar(datos, tipo, altura, lienzo):
+    with Image.open(io.BytesIO(datos)) as im:
+        if tipo == "sprite":
+            return key_sprite(im, altura, lienzo)
+        return ImageOps.fit(
+            im.convert("RGB"), (1920, 1080), method=Image.Resampling.LANCZOS
+        )
+
+
+def enviar_lotes(tasks, refs, prompt, args):
+    sprite = args.command == "sprites"
+    phases = [False] if sprite else [False, True]
+    failed = set()
+    for variants in phases:
+        recipes = []
+        busy = batch.active_keys()
+        for path, dest, face, day in tasks:
+            if bool(day) != variants:
+                continue
+            if day and (not day.exists() or batch.relative(day) in busy | failed):
+                print("Falta versión de día válida:", day)
+                continue
+            images = [path, *refs] + ([day] if day else [])
+            recipes.append(
+                batch.task(
+                    dest,
+                    prompt,
+                    images,
+                    "2:3" if sprite else "16:9",
+                    api.modelo_sprites() if sprite else api.modelo_cg(),
+                    "sprite" if sprite else "fondo",
+                    pid=dest.stem,
+                    detalle=batch.relative(path),
+                    cara=batch.relative(face) if face else None,
+                    altura=getattr(args, "altura", None),
+                    lienzo=getattr(args, "lienzo", None),
+                    copiar_a_bases=args.copiar_a_bases,
+                )
+            )
+        if not recipes:
+            continue
+        jobs = batch.submit("normalizar", args.command, recipes, args)
+        for job in jobs:
+            failed.update(job.get("fallidas", []))
+        if args.limit is not None:
+            args.limit -= sum(len(j["tareas"]) for j in jobs)
+        if (
+            not variants
+            and not sprite
+            and any(t[3] for t in tasks)
+            and (not args.esperar or args.dry_run)
+        ):
+            print(
+                "Recoge la fase 1 y repite fondos --batch sin --rehacer para las variantes."
+            )
+            return
+
+
 def generate(rows, args):
     sprite = args.command == "sprites"
     prefix = "personaje_" if sprite else "fondo_"
@@ -264,24 +336,29 @@ def generate(rows, args):
             if args.copiar_a_bases and not (api.BASES / dest.name).exists():
                 copies.append(dest)
             continue
-        if args.limit is None or len(tasks) < args.limit:
+        if args.batch or args.limit is None or len(tasks) < args.limit:
             tasks.append(task)
-    print(f"{len(tasks)} llamadas, costo estimado US${len(tasks)*COST:.3f}")
-    for path, dest, face, day in tasks:
-        print(path, "->", dest, "referencia adicional: " + day.name if day else "")
-    for dest in copies:
-        print("Copiar a bases:", dest.name)
-    if args.dry_run or not (tasks or copies):
-        return
-    if tasks:
+    if not args.batch:
+        print(f"{len(tasks)} llamadas, costo estimado US${len(tasks)*COST:.3f}")
+        for path, dest, face, day in tasks:
+            print(path, "->", dest, "referencia adicional: " + day.name if day else "")
+        for dest in copies:
+            print("Copiar a bases:", dest.name)
+        if args.dry_run or not (tasks or copies):
+            return
+    if tasks and not args.dry_run:
         if sprite and not 1 <= len(refs) <= 3:
             raise SystemExit("Se requieren de 1 a 3 referencias personaje_*")
         if not sprite and len(refs) > 2:
             raise SystemExit("Máximo 2 referencias fondo_*")
         api.cargar_env()
-        if not os.getenv("GEMINI_API_KEY"):
+        if not args.batch and not os.getenv("GEMINI_API_KEY"):
             raise SystemExit("Falta GEMINI_API_KEY")
-        if not args.si and input("¿Continuar? (s/n) ").strip().lower() != "s":
+        if (
+            not args.batch
+            and not args.si
+            and input("¿Continuar? (s/n) ").strip().lower() != "s"
+        ):
             return
     api.LOG = WORK / "log.csv"
 
@@ -291,8 +368,11 @@ def generate(rows, args):
             base.parent.mkdir(exist_ok=True)
             shutil.copyfile(dest, base)
 
-    for dest in copies:
-        copy_base(dest)
+    if not args.dry_run:
+        for dest in copies:
+            copy_base(dest)
+    if args.batch:
+        return enviar_lotes(tasks, refs, prompt, args)
     failed = set()
     stop = Event()
 
@@ -303,34 +383,24 @@ def generate(rows, args):
         try:
             dest.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
-                first = path
-                if sprite:
-                    first = Path(tmp) / "input.png"
-                    prepare(path, face).save(first)
-                images = [first, *refs]
-                if day:
-                    if day in failed or not day.exists():
-                        raise ValueError("Falta versión de día válida")
-                    images.append(day)
+                if day and (day in failed or not day.exists()):
+                    raise ValueError("Falta versión de día válida")
+                images = preparar_imagenes(path, face, refs, day, Path(tmp), sprite)
                 data = api.gemini_imagen(
                     prompt,
                     images,
                     "2:3" if sprite else "16:9",
                     api.modelo_sprites() if sprite else api.modelo_cg(),
                 )
-                with Image.open(io.BytesIO(data)) as im:
-                    result = (
-                        key_sprite(im, args.altura, args.lienzo)
-                        if sprite
-                        else ImageOps.fit(
-                            im.convert("RGB"),
-                            (1920, 1080),
-                            method=Image.Resampling.LANCZOS,
-                        )
-                    )
-                    temp = Path(tmp) / "result.png"
-                    result.save(temp)
-                    temp.replace(dest)
+                result = postprocesar(
+                    data,
+                    "sprite" if sprite else "fondo",
+                    getattr(args, "altura", None),
+                    getattr(args, "lienzo", None),
+                )
+                temp = Path(tmp) / "result.png"
+                result.save(temp)
+                temp.replace(dest)
             copy_base(dest)
             api.registrar(
                 args.command, dest.stem, str(path.relative_to(ROOT)), dest.name, "ok"
@@ -467,14 +537,17 @@ def main(argv=None):
             sub.add_argument("--" + flag, action="store_true")
         sub.set_defaults(ids=None, copiar_a_bases=False)
         if name in ("sprites", "fondos"):
+            batch.flags(sub)
+            sub.add_argument("--pausa", type=float)
+            sub.add_argument("--workers", type=positive, default=1)
             sub.add_argument("--limit", type=positive)
         if name == "sprites":
             sub.add_argument("--ids", nargs="+")
-            sub.add_argument("--workers", type=positive, default=1)
             sub.add_argument("--altura", type=positive, default=1200)
             sub.add_argument("--lienzo", type=positive, nargs=2, default=(900, 1350))
             sub.add_argument("--copiar-a-bases", action="store_true")
     args = parser.parse_args(argv)
+    batch.validate(parser, args)
     if args.command == "inventario":
         return inventory(args)
     if args.command == "creditos":

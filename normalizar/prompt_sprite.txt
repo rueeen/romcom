@@ -1,0 +1,7 @@
+Redraw the FIRST image as a visual-novel character sprite in the exact art style of the reference image(s).
+Keep from the first image: the character's identity, hairstyle and hair color, eye color, outfit design and colors, accessories (glasses, etc.), pose and arm position.
+Take from the reference image(s): line weight, cel-shading with 2-3 tones, eye shape and size, face proportions, head-to-body ratio, color saturation and palette treatment.
+Style: late-1990s anime OVA look — hand-drawn feel, crisp dark outlines, flat cel shading, slightly muted film-like colors, sharp chin, large expressive eyes with simple highlights.
+Neutral expression, mouth closed. Full figure framed from head to mid-thigh, centered, facing the viewer.
+Background: perfectly flat solid #00FF00 green, no shadows, no gradient, no floor.
+No text, no watermark, no border.

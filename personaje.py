@@ -35,6 +35,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
 
+import re
 import requests
 import gemini_batch as batch
 
@@ -200,7 +201,11 @@ def gemini_imagen(prompt: str, imagenes: list, aspecto: str, modelo: str) -> byt
 def bases(chars):
     if not BASES.exists():
         BASES.mkdir()
-    archivos = sorted(f for f in BASES.iterdir() if f.suffix.lower() in EXT)
+    images = sorted(f for f in BASES.iterdir() if f.is_file() and f.suffix.lower() in EXT)
+    archivos = [f for f in images if re.fullmatch(r"[A-Z]_\d{2,3}", f.stem)]
+    ignored = [f for f in images if f not in archivos]
+    if ignored:
+        print(f"Ignorados {len(ignored)} archivos en bases/ que no parecen IDs (ej: {ignored[0].name})")
     return [f for f in archivos if not chars or f.stem in chars]
 
 
@@ -232,6 +237,7 @@ def ejecutar(etapa, tareas, args):
         if len(tareas) > 20:
             print(f"  ... y {len(tareas) - 20} más")
         return
+    batch.confirmar_tope(len(tareas), args)
     if not os.environ.get("GEMINI_API_KEY"):
         sys.exit("Falta GEMINI_API_KEY en el archivo .env")
     if not args.si and len(tareas) * COSTO_IMAGEN >= 0.5:
@@ -531,6 +537,7 @@ def main():
     p.add_argument("--dry-run", action="store_true", help="Muestra el plan y el costo sin llamar a la API")
     p.add_argument("--rehacer", action="store_true", help="Regenera aunque el archivo ya exista")
     p.add_argument("--si", action="store_true", help="No pedir confirmación")
+    p.add_argument("--sin-tope", action="store_true", help="Omite la verificación numérica de más de 300 imágenes")
     batch.flags(p)
     args = p.parse_args()
     batch.validate(p, args)

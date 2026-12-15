@@ -224,6 +224,17 @@ def active_keys():
     }
 
 
+def confirmar_tope(n, args):
+    total = getattr(args, "total_imagenes", 0) + n
+    if total > 300 and not getattr(args, "sin_tope", False):
+        respuesta = input(
+            f"Esta corrida suma {total} imágenes. Escribe {total} para confirmar: "
+        )
+        if respuesta.strip() != str(total):
+            raise SystemExit("Cancelado.")
+    args.total_imagenes = total
+
+
 def submit(script, stage, tasks, args):
     busy = active_keys()
     unique = {t["destino"]: t for t in tasks}
@@ -244,6 +255,8 @@ def submit(script, stage, tasks, args):
         return []
     if not pending:
         return []
+    if script == "personaje":
+        confirmar_tope(len(pending), args)
     if not args.si and input("¿Continuar? (s/n) ").strip().lower() != "s":
         raise SystemExit("Cancelado")
     groups = defaultdict(dict)

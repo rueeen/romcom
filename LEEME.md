@@ -1,8 +1,8 @@
 # Sets de personaje con Gemini
 
 ## Preparación
-1. `pip install requests pillow`
-2. `copy .env.ejemplo .env` y pega tu key de aistudio.google.com/apikey en `GEMINI_API_KEY`.
+1. `pip install requests pillow numpy`
+2. Solo para generar con Gemini, configura `GEMINI_API_KEY` en el entorno o en un archivo local `.env`.
 3. Pon una imagen base por personaje en `bases/` (por ejemplo `F_08.png`). El nombre del archivo es su ID.
 4. Opcional: en `personajes.json`, el `estilo` adapta la ropa al estilo del personaje y `escena_final` cambia la escena de la ilustración final.
 
@@ -44,54 +44,66 @@ salida/F_08/sprites/F_08_playa_enojo.png
 salida/F_08/cg/F_08_final.png
 ```
 
-## Normalizar assets gratuitos
+## Biblioteca de poses
 
-Instala las dependencias con `python -m pip install requests pillow numpy`. En el entorno de nube preparado, activa primero `source /workspace/romcom-env/bin/activate` desde el repositorio. Solo la generación real necesita `GEMINI_API_KEY` en el entorno o en `.env`.
+Los packs de `assets_crudos/personajes/` solo sirven de referencia para la postura. Los personajes del juego salen de `bases/`. Usa IDs como `F_01` o `M_123`. El programa ignora imágenes con otros nombres y pide escribir el total al superar 300 imágenes, incluso con `--si`. Solo `--sin-tope` omite esa comprobación.
 
-Descomprime cada pack en `assets_crudos/<pack>/` sin cambiar sus subcarpetas. Coloca entre uno y tres sprites aprobados en `estilo_referencia/personaje_*.png`. Puedes añadir hasta dos fondos en `estilo_referencia/fondo_*.png`.
+1. Ejecuta `python normalizar.py poses-extraer`. Es local y gratuito. Revisa [la hoja numerada](referencias_poses/hoja.png) y [el índice](referencias_poses/indice.md). Las copias miden como máximo 768 px de alto. Borra las referencias que descartes y, cuando termines la revisión, borra manualmente `assets_crudos/personajes/`. Volver a extraer mientras conservas los packs restaura las copias que hayas quitado.
+2. En `personajes.json`, añade las referencias elegidas a las poses de cada personaje. Puedes combinar descripciones de texto y objetos como en este fragmento.
 
-1. Consulta `python normalizar.py inventario --resumen`. Si todavía no existe el inventario, se generará. Edita `normalizar/inventario.json`. Revisa las poses y deja una sola entrada con `canonica` e `incluir` en true por pose. Asigna un `id_destino` distinto a cada una, por ejemplo `F_09`. Si lo dejas vacío se usa `<personaje>_<pose>`. Las caras default se componen automáticamente aunque estén excluidas como salidas. Regenerar el inventario con `--rehacer` reemplaza tus cambios.
-2. Prueba `python normalizar.py sprites --limit 2` y luego `python normalizar.py revisar`. Compara los pares en `normalizar/revision/` y las alturas en `todos_juntos.png`. Ajusta `normalizar/prompt_sprite.txt` si hace falta. Para repetir solo un ejemplo usa `python normalizar.py sprites --ids F_09 --rehacer`.
-3. Ejecuta `python normalizar.py sprites` y vuelve a ejecutar `python normalizar.py revisar`. Por defecto se usa `--altura 1200 --lienzo 900 1350 --workers 1`. Tras aprobar los resultados, `python normalizar.py sprites --copiar-a-bases` también copia las salidas existentes a `bases/`. Sin `--rehacer` conserva los PNG de destino existentes.
-4. Ejecuta `python normalizar.py fondos --limit 2`, después `python normalizar.py revisar` y finalmente `python normalizar.py fondos`. El prompt está en `normalizar/prompt_fondo.txt`. Mantén incluida la variante `Train_Day` para usarla como referencia de las demás variantes del mismo lugar. Los fondos salen a 1920×1080.
-5. Ejecuta `python normalizar.py creditos`. Revisa los textos y permisos en `normalizar/CREDITOS.md` antes de distribuir los assets. La detección de licencias es orientativa.
+```json
+{
+  "poses": {
+    "pulgar": "pointing at herself with her thumb, cocky grin",
+    "manos_cadera": {
+      "desc": "confident, slight smile",
+      "ref": "referencias_poses/Abigail_hand-on-hip.png"
+    }
+  }
+}
+```
 
-Todos los comandos admiten `--dry-run` para simular sin escribir ni llamar a Gemini. Los lotes de generación estiman US$0,039 por imagen pendiente y piden confirmación salvo con `--si`. Al repetir, se omiten imágenes ya guardadas en `normalizar/salida/` salvo con `--rehacer`. Consulta `normalizar/log.csv` para ver el resultado por imagen. Las hojas de revisión se regeneran en cada revisión.
-
-Ejecuta `python -B -m unittest -v test_normalizar` para probar el flujo con imágenes temporales y una API simulada sin usar créditos.
-
-### Selección de assets y fondos locales
-
-En `bases/` deja solo imágenes de personajes con una letra mayúscula, un guion bajo y dos o tres cifras, por ejemplo `F_09.png` o `M_102.jpeg`. Las subcarpetas se omiten. `personaje.py` pide teclear el total acumulado al superar 300 imágenes, incluso con `--si`. Únicamente `--sin-tope` omite esa comprobación.
-
-Los originales están en `assets_crudos/`. Para incorporar packs nuevos usa `python normalizar.py inventario --rehacer --resumen`. Se reemplazan las ediciones de `inventario.json`, así que conserva antes tus IDs y selecciones. La regeneración mantiene el campo editable `franquicia` de cada pack en `normalizar/packs.json`. Si lo completas, el pack se excluye también al procesar un inventario existente. Revisa las licencias antes de publicar. Una licencia vacía indica que no se encontró texto, y la detección automática de franquicias puede ser incompleta.
-
-Para probar dos fondos sin clave ni costo, ejecuta lo siguiente.
+3. Ejecuta `python personaje.py poses --listar-refs` para comprobar qué archivos se usan. La primera imagen es el atuendo casual o, si falta, la base. La segunda guía únicamente la postura y el encuadre. Si falta una referencia configurada, se omite esa pose. Prueba dos imágenes y revisa `salida/F_01/poses/` antes de enviar las demás.
 
 ```bash
-python normalizar.py fondos --local --limit 2
+python personaje.py poses --chars F_01 --limit 2
+python personaje.py poses --chars F_01 --batch
+```
+
+Si una pose ya existe puedes repetirla con `--pose manos_cadera --rehacer`. Usa `--dry-run` para consultar las pendientes sin gastar créditos.
+
+## Fondos locales y créditos
+
+4. Ejecuta estos comandos para probar cinco fondos, comparar los originales y procesar el resto sin usar Gemini.
+
+```bash
+python normalizar.py fondos --local --limit 5
+python normalizar.py revisar
+python normalizar.py fondos --local
 python normalizar.py revisar
 ```
 
-Ajusta `normalizar/filtro_fondo.json` y repite con `--rehacer` para regenerar. El filtro usa OpenCV si está instalado y, en su ausencia, Pillow y NumPy. El grano es reproducible con la misma semilla. Ejecuta `python normalizar.py fondos --local` para los restantes. Gemini y el filtro local comparten destinos a 1920×1080. Ambos conservan los archivos existentes salvo con `--rehacer`. El resumen estima todas las imágenes incluidas, incluso las ya generadas. Para contar solo las pendientes usa `--dry-run` en la etapa correspondiente.
+El filtro lee `assets_crudos/fondos/<pack>/`, omite los fondos transparentes y guarda los PNG a 1920×1080 en `normalizar/salida/fondos/<pack>/`. Revisa `normalizar/revision/fondos.png`. Para cambiar el tratamiento ajusta `normalizar/filtro_fondo.json` y repite con `--rehacer`. OpenCV es opcional. El filtro también funciona con Pillow y NumPy.
+
+Al añadir packs, actualiza el inventario de fondos con `python normalizar.py inventario --rehacer --resumen`. Se reemplazan las selecciones manuales de `normalizar/inventario.json`. Para redibujar fondos con Gemini, omite `--local`. Ambos modos comparten destinos y conservan las salidas existentes salvo con `--rehacer`.
+
+Los [créditos de fondos](normalizar/CREDITOS.md) se regeneran con `python normalizar.py creditos --rehacer`. Incluye la atribución a Noraneko Games y comprueba las condiciones de los packs sin licencia adjunta antes de distribuir el juego.
 
 ## Modo batch (mitad de precio)
 
 Conviene para lotes grandes que pueden esperar. Para probar un prompt con `--limit 2`, usa el modo normal. Como referencia, una imagen cuesta US$0,0195 en batch y US$0,039 en modo normal. El resumen estima el gasto por imágenes correctas. La tarifa efectiva depende del modelo y de la facturación de Google.
 
-Con el inventario revisado, ejecuta los siguientes comandos. Repite `estado` hasta que aparezca «listo».
+Para comprobar y recoger las poses enviadas, usa los siguientes comandos. Repite `estado` hasta que aparezca «listo».
 
 ```bash
-python normalizar.py sprites --batch
 python batch.py estado
 python batch.py recoger
-python normalizar.py revisar
 ```
 
 Para generar las dos fases de personajes y recoger sus resultados automáticamente, usa este comando.
 
 ```bash
-python personaje.py todo --chars F_09 F_10 --batch --esperar
+python personaje.py todo --chars F_01 F_04 --batch --esperar
 ```
 
 - Primero se generan expresiones y atuendos. Después se generan combinaciones, poses, eventos y finales con sus referencias disponibles. Cada modelo distinto necesita su propio trabajo. Para las hojas y el ZIP, ejecuta `python personaje.py revisar` y `python personaje.py zip`.
